@@ -5,10 +5,12 @@ import express from "express";
 import createError from "http-errors";
 import morganBody from "morgan-body";
 import path from "path";
+import { isAllowedWebOrigin } from "./middleware/webAccess";
 import { prisma } from "./prisma";
 import { client, startRedis } from "./redis/redis";
 import healthRouter from "./routes/health";
 import postsRouter from "./routes/posts";
+import publicRouter from "./routes/public";
 import tagsRouter from "./routes/tags";
 import usersRouter from "./routes/users";
 
@@ -22,8 +24,21 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 app.use(cookieParser());
 app.use(express.static(path.join(__dirname, "public")));
-//todo: restrict cors in production
-app.use(cors());
+app.use(
+  cors({
+    origin: (origin, callback) => {
+      // Native mobile apps and server-to-server health checks omit Origin.
+      // Public web routes separately require a valid Origin header via requireDesktopWebClient.
+      if (!origin || isAllowedWebOrigin(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(null, false);
+    },
+    methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+  }),
+);
 
 // Disable max body length (may need to implement limi at some point).
 // Prettify logs only in local env.
@@ -40,6 +55,7 @@ app.get("/ping", (_req, res) => {
 });
 
 app.use("/health", healthRouter);
+app.use("/public", publicRouter);
 app.use("/users", usersRouter);
 app.use("/posts", postsRouter);
 app.use("/tags", tagsRouter);
