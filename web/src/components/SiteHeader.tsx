@@ -1,6 +1,6 @@
+import type { SectionAnchor } from "@/lib/config";
 import { ArrowUpRight } from "lucide-react";
 import type { ReactElement } from "react";
-import type { SectionAnchor } from "@/lib/config";
 
 interface NavItem {
   anchor: SectionAnchor;
@@ -51,14 +51,17 @@ export function SiteHeader({
             aria-hidden="true"
             className="grid h-7 w-7 place-items-center border border-bone/30 bg-surface font-mono text-[11px] font-bold text-acid transition-colors duration-150 group-hover:border-acid group-hover:bg-acid group-hover:text-obsidian"
           >
-            Y
+            S
           </span>
           <span className="font-display text-sm font-bold uppercase tracking-[0.2em] text-bone">
-            YourBandSucks
+            Subband
           </span>
         </a>
 
-        <nav aria-label="Primary sections" className="hidden items-center gap-1 md:flex">
+        <nav
+          aria-label="Primary sections"
+          className="hidden items-center gap-1 md:flex"
+        >
           {NAV_ITEMS.map((item) => {
             const isActive = activeSection === item.anchor;
             return (

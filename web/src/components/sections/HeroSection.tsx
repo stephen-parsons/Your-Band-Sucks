@@ -1,6 +1,6 @@
+import type { SectionAnchor } from "@/lib/config";
 import { ArrowDown, ArrowUpRight, Radio } from "lucide-react";
 import type { CSSProperties, ReactElement } from "react";
-import type { SectionAnchor } from "@/lib/config";
 
 interface HeroSectionProps {
   onNavigate: (anchor: SectionAnchor) => void;
@@ -36,10 +36,10 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
   return (
     <section
       aria-labelledby="hero-heading"
-      className="section ybs-grid-bg relative bg-obsidian"
+      className="section sb-grid-bg relative bg-obsidian"
     >
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-between px-6 pb-12 pt-28 lg:px-10">
-        <div className="ybs-reveal flex items-center justify-between border-b border-hairline pb-4">
+        <div className="sb-reveal flex items-center justify-between border-b border-hairline pb-4">
           <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.16em] text-muted">
             <Radio aria-hidden="true" className="h-3.5 w-3.5 text-acid" />
             <span>Unfiltered Audio Judgment</span>
@@ -50,7 +50,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
         </div>
 
         <div className="grid items-end gap-12 py-10 lg:grid-cols-12">
-          <div className="ybs-reveal lg:col-span-8">
+          <div className="sb-reveal lg:col-span-8">
             <p className="mb-5 font-mono text-xs uppercase tracking-[0.2em] text-acid">
               01 / Drop The Ego
             </p>
@@ -64,7 +64,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
             </h1>
             <p className="mt-8 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
               <span translate="no" className="font-medium text-bone">
-                YourBandSucks
+                Subband
               </span>{" "}
               is the mobile audio arena where independent bands post raw tracks
               and listeners vote with zero mercy. Every like pushes you up the
@@ -100,7 +100,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
 
           <div
             aria-hidden="true"
-            className="ybs-reveal border border-hairline bg-surface p-6 lg:col-span-4"
+            className="sb-reveal border border-hairline bg-surface p-6 lg:col-span-4"
           >
             <div className="mb-6 flex items-center justify-between border-b border-hairline pb-3 font-mono text-[11px] uppercase tracking-[0.15em] text-muted">
               <span>Signal Monitor</span>
@@ -118,7 +118,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
                   <span
                     key={bar.id}
                     style={style}
-                    className={`ybs-eq-bar w-full ${
+                    className={`sb-eq-bar w-full ${
                       bar.id % 5 === 0 ? "bg-acid" : "bg-bone/30"
                     }`}
                   />
@@ -144,7 +144,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
           </div>
         </div>
 
-        <div className="ybs-reveal flex items-center justify-between border-t border-hairline pt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+        <div className="sb-reveal flex items-center justify-between border-t border-hairline pt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
           <span>Scroll or use arrow keys to navigate</span>
           <span>Section 01 / 04</span>
         </div>

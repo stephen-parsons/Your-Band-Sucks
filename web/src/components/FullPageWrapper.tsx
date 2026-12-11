@@ -1,11 +1,11 @@
-import fullpage, { type FullPageSection } from "fullpage.js";
-import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
 import { useReducedMotion } from "@/hooks/useReducedMotion";
 import {
-  FULLPAGE_LICENSE_KEY,
-  SECTION_ANCHORS,
-  type SectionAnchor,
+    FULLPAGE_LICENSE_KEY,
+    SECTION_ANCHORS,
+    type SectionAnchor,
 } from "@/lib/config";
+import fullpage, { type FullPageSection } from "fullpage.js";
+import { type ReactElement, type ReactNode, useEffect, useRef } from "react";
 
 export interface FullPageApi {
   moveTo: (anchor: SectionAnchor) => void;
@@ -21,7 +21,7 @@ interface FullPageWrapperProps {
 const NAVIGATION_TOOLTIPS = [
   "Overview",
   "How It Works",
-  "Why YBS",
+  "Why Subband",
   "Top 10 Live",
 ];
 
@@ -57,20 +57,14 @@ export function FullPageWrapper({
       recordHistory: true,
       scrollOverflow: true,
       credits: { enabled: false },
-      onLeave: (
-        _origin: FullPageSection,
-        destination: FullPageSection,
-      ) => {
+      onLeave: (_origin: FullPageSection, destination: FullPageSection) => {
         const nextAnchor =
           (destination.anchor as SectionAnchor | undefined) ??
           SECTION_ANCHORS[destination.index] ??
           "hero";
         onSectionChangeRef.current(nextAnchor);
       },
-      afterLoad: (
-        _origin: FullPageSection,
-        destination: FullPageSection,
-      ) => {
+      afterLoad: (_origin: FullPageSection, destination: FullPageSection) => {
         const nextAnchor =
           (destination.anchor as SectionAnchor | undefined) ??
           SECTION_ANCHORS[destination.index] ??

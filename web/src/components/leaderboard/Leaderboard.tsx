@@ -1,9 +1,9 @@
+import {
+    usePublicLeaderboard,
+    type WsConnectionStatus,
+} from "@/hooks/usePublicLeaderboard";
 import { RefreshCw } from "lucide-react";
 import { type ReactElement, useState } from "react";
-import {
-  usePublicLeaderboard,
-  type WsConnectionStatus,
-} from "@/hooks/usePublicLeaderboard";
 import { AnimatedCount } from "./AnimatedCount";
 import { Podium } from "./Podium";
 
@@ -42,7 +42,7 @@ export function Leaderboard(): ReactElement {
 
   return (
     <div className="w-full">
-      <div className="ybs-reveal mb-8 flex flex-col justify-between gap-6 border-b border-hairline pb-6 md:flex-row md:items-end">
+      <div className="sb-reveal mb-8 flex flex-col justify-between gap-6 border-b border-hairline pb-6 md:flex-row md:items-end">
         <div>
           <p className="mb-2 font-mono text-xs uppercase tracking-[0.2em] text-acid">
             04 / Climb The Ladder
@@ -106,10 +106,7 @@ export function Leaderboard(): ReactElement {
             Loading rankings…
           </p>
           {SKELETON_ROWS.map((row) => (
-            <div
-              key={row}
-              className="h-10 w-full animate-pulse bg-elevated"
-            />
+            <div key={row} className="h-10 w-full animate-pulse bg-elevated" />
           ))}
         </div>
       ) : error ? (
@@ -199,7 +196,7 @@ export function Leaderboard(): ReactElement {
                         {isUpdated ? (
                           <span
                             aria-hidden="true"
-                            className="ybs-row-flash pointer-events-none absolute inset-0 bg-acid/20"
+                            className="sb-row-flash pointer-events-none absolute inset-0 bg-acid/20"
                           />
                         ) : null}
                         <AnimatedCount value={song.likeCount} />

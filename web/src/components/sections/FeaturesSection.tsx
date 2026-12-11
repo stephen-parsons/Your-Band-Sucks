@@ -1,6 +1,6 @@
+import type { SectionAnchor } from "@/lib/config";
 import { Activity, ArrowUpRight, Bell, Smartphone, Tags } from "lucide-react";
 import type { ComponentType, ReactElement } from "react";
-import type { SectionAnchor } from "@/lib/config";
 
 interface FeatureItem {
   code: string;
@@ -54,7 +54,7 @@ export function FeaturesSection({
     >
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 py-24 lg:px-10">
         <div className="grid gap-12 lg:grid-cols-12">
-          <div className="ybs-reveal flex flex-col justify-between lg:col-span-5">
+          <div className="sb-reveal flex flex-col justify-between lg:col-span-5">
             <div>
               <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-acid">
                 03 / The Platform
@@ -80,7 +80,7 @@ export function FeaturesSection({
               <p className="mt-2 text-sm text-muted">
                 Download the{" "}
                 <span translate="no" className="text-bone">
-                  YourBandSucks
+                  Subband
                 </span>{" "}
                 mobile app to upload tracks and cast votes, or watch the live
                 rankings unfold below.
@@ -107,17 +107,14 @@ export function FeaturesSection({
               return (
                 <article
                   key={feature.code}
-                  className="ybs-reveal flex flex-col justify-between bg-surface p-7 transition-colors duration-200 hover:bg-elevated"
+                  className="sb-reveal flex flex-col justify-between bg-surface p-7 transition-colors duration-200 hover:bg-elevated"
                 >
                   <div>
                     <div className="mb-6 flex items-center justify-between">
                       <span className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
                         {feature.code}
                       </span>
-                      <Icon
-                        aria-hidden={true}
-                        className="h-4 w-4 text-acid"
-                      />
+                      <Icon aria-hidden={true} className="h-4 w-4 text-acid" />
                     </div>
                     <h3 className="font-display text-xl font-bold uppercase tracking-[-0.02em] text-bone">
                       {feature.title}

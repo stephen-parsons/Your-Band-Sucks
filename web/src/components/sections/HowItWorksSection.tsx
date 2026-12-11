@@ -13,7 +13,8 @@ const STEPS: readonly StepItem[] = [
   {
     number: "01",
     title: "Upload Your Track",
-    summary: "Pick an audio file, add genre tags, and publish straight from the mobile app.",
+    summary:
+      "Pick an audio file, add genre tags, and publish straight from the mobile app.",
     detail:
       "Tracks upload directly to high-speed storage with instant feed eligibility—no label gatekeepers, no playlist paywalls.",
     icon: Upload,
@@ -21,7 +22,8 @@ const STEPS: readonly StepItem[] = [
   {
     number: "02",
     title: "Swipe & Judge",
-    summary: "Listeners stream back-to-back tracks in the feed and cast a clean like or dislike.",
+    summary:
+      "Listeners stream back-to-back tracks in the feed and cast a clean like or dislike.",
     detail:
       "One vote per listener per track. Change your mind anytime and watch the score swing immediately.",
     icon: Disc3,
@@ -29,7 +31,8 @@ const STEPS: readonly StepItem[] = [
   {
     number: "03",
     title: "Climb The Ladder",
-    summary: "Scores recalculate in Redis and broadcast to every connected device in milliseconds.",
+    summary:
+      "Scores recalculate in Redis and broadcast to every connected device in milliseconds.",
     detail:
       "Top tracks earn the podium on the Most Liked board. The worst offenders get immortalized under Least Liked.",
     icon: Flame,
@@ -43,7 +46,7 @@ export function HowItWorksSection(): ReactElement {
       className="section relative border-t border-hairline bg-obsidian"
     >
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 py-24 lg:px-10">
-        <div className="ybs-reveal mb-14 flex flex-col justify-between gap-6 border-b border-hairline pb-8 md:flex-row md:items-end">
+        <div className="sb-reveal mb-14 flex flex-col justify-between gap-6 border-b border-hairline pb-8 md:flex-row md:items-end">
           <div>
             <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-acid">
               02 / How It Works
@@ -67,7 +70,7 @@ export function HowItWorksSection(): ReactElement {
             return (
               <li
                 key={step.number}
-                className="ybs-reveal group flex flex-col justify-between bg-surface p-8 transition-colors duration-200 hover:bg-elevated"
+                className="sb-reveal group flex flex-col justify-between bg-surface p-8 transition-colors duration-200 hover:bg-elevated"
               >
                 <div>
                   <div className="mb-8 flex items-center justify-between">

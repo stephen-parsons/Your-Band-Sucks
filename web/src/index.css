@@ -52,7 +52,8 @@
   width: 6px;
   height: 6px;
   margin: -3px 0 0 -3px;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 200ms ease;
 }
 
@@ -82,12 +83,9 @@
 }
 
 /* Architectural background grid */
-.ybs-grid-bg {
-  background-image: linear-gradient(
-      to right,
-      rgba(255, 255, 255, 0.03) 1px,
-      transparent 1px
-    ),
+.sb-grid-bg {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.03) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(255, 255, 255, 0.03) 1px, transparent 1px);
   background-size: 64px 64px;
 }
@@ -103,22 +101,23 @@
   }
 }
 
-.ybs-eq-bar {
+.sb-eq-bar {
   transform-origin: bottom center;
   animation: eqPulse var(--eq-duration, 1.4s) ease-in-out var(--eq-delay, 0s)
     infinite;
 }
 
 /* Staggered reveal on active fullPage section */
-.ybs-reveal {
+.sb-reveal {
   opacity: 0;
   transform: translateY(20px);
-  transition: opacity 550ms cubic-bezier(0.22, 1, 0.36, 1),
+  transition:
+    opacity 550ms cubic-bezier(0.22, 1, 0.36, 1),
     transform 550ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.section.active .ybs-reveal,
-.ybs-reveal-visible {
+.section.active .sb-reveal,
+.sb-reveal-visible {
   opacity: 1;
   transform: translateY(0);
 }
@@ -133,23 +132,23 @@
   }
 }
 
-.ybs-row-flash {
+.sb-row-flash {
   animation: rowFlash 1100ms ease-out forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ybs-eq-bar {
+  .sb-eq-bar {
     animation: none;
     transform: scaleY(0.6);
   }
 
-  .ybs-reveal {
+  .sb-reveal {
     opacity: 1;
     transform: none;
     transition: none;
   }
 
-  .ybs-row-flash {
+  .sb-row-flash {
     animation: none;
     opacity: 0;
   }

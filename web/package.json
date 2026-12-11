@@ -1,5 +1,5 @@
 {
-  "name": "yourbandsucks-web",
+  "name": "subband-web",
   "version": "1.0.0",
   "private": true,
   "type": "module",
@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "deploy": ". .env.local && aws s3 sync dist $AWS_S3_BUCKET/subband --delete",
+    "cf-invalidate": ". .env.local && aws cloudfront create-invalidation --distribution-id $CF_DISTROBUTION_ID --paths \"/subband*\"",
+    "get-cf-invalidation": ". .env.local && aws cloudfront list-invalidations --distribution-id $CF_DISTROBUTION_ID --max-items 1"
   },
   "dependencies": {
     "fullpage.js": "^4.0.34",
