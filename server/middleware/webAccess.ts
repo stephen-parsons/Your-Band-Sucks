@@ -5,7 +5,13 @@ const webAccessLogger = moduleLogger("middleware/webAccess", {
   devOnly: false,
 });
 
+const DEFAULT_PROD_ORIGINS = [
+  "https://stephenparsons.dev",
+  "https://www.stephenparsons.dev",
+] as const;
+
 const DEFAULT_DEV_ORIGINS = [
+  ...DEFAULT_PROD_ORIGINS,
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ] as const;
@@ -22,7 +28,7 @@ function parseAllowedOrigins(): ReadonlySet<string> {
   if (process.env.NODE_ENV !== "production") {
     return new Set(DEFAULT_DEV_ORIGINS);
   }
-  return new Set();
+  return new Set(DEFAULT_PROD_ORIGINS);
 }
 
 const allowedOrigins: ReadonlySet<string> = parseAllowedOrigins();
