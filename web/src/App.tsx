@@ -3,12 +3,19 @@ import {
   type FullPageApi,
   FullPageWrapper,
 } from "@/components/FullPageWrapper";
+import { HealthPage } from "@/components/HealthPage";
 import { SiteHeader } from "@/components/SiteHeader";
 import { FeaturesSection } from "@/components/sections/FeaturesSection";
 import { HeroSection } from "@/components/sections/HeroSection";
 import { HowItWorksSection } from "@/components/sections/HowItWorksSection";
 import { LeaderboardSection } from "@/components/sections/LeaderboardSection";
 import type { SectionAnchor } from "@/lib/config";
+
+function isHealthRoute(): boolean {
+  const base = import.meta.env.BASE_URL.replace(/\/$/, "");
+  const pathname = window.location.pathname.replace(/\/+$/, "");
+  return pathname === `${base}/health` || pathname === "/health";
+}
 
 export function App(): ReactElement {
   const [activeSection, setActiveSection] = useState<SectionAnchor>("hero");
@@ -26,6 +33,10 @@ export function App(): ReactElement {
     const target = document.getElementById(anchor);
     target?.scrollIntoView({ behavior: "smooth" });
   }, []);
+
+  if (isHealthRoute()) {
+    return <HealthPage />;
+  }
 
   return (
     <div className="min-h-screen bg-obsidian text-bone">
