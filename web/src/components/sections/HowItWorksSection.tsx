@@ -2,7 +2,6 @@ import { Disc3, Flame, Upload } from "lucide-react";
 import type { ComponentType, ReactElement } from "react";
 
 interface StepItem {
-  number: string;
   title: string;
   summary: string;
   detail: string;
@@ -11,7 +10,6 @@ interface StepItem {
 
 const STEPS: readonly StepItem[] = [
   {
-    number: "01",
     title: "Upload Your Track",
     summary:
       "Pick an audio file, add genre tags, and publish straight from the mobile app.",
@@ -20,7 +18,6 @@ const STEPS: readonly StepItem[] = [
     icon: Upload,
   },
   {
-    number: "02",
     title: "Swipe & Judge",
     summary:
       "Listeners stream back-to-back tracks in the feed and cast a clean like or dislike.",
@@ -29,7 +26,6 @@ const STEPS: readonly StepItem[] = [
     icon: Disc3,
   },
   {
-    number: "03",
     title: "Climb The Ladder",
     summary:
       "Scores recalculate in Redis and broadcast to every connected device in milliseconds.",
@@ -43,14 +39,11 @@ export function HowItWorksSection(): ReactElement {
   return (
     <section
       aria-labelledby="how-it-works-heading"
-      className="section relative border-t border-hairline bg-obsidian"
+      className="section sb-section-divider relative bg-obsidian"
     >
       <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 py-24 lg:px-10">
         <div className="sb-reveal mb-14 flex flex-col justify-between gap-6 border-b border-hairline pb-8 md:flex-row md:items-end">
           <div>
-            <p className="mb-3 font-mono text-xs uppercase tracking-[0.2em] text-acid">
-              02 / How It Works
-            </p>
             <h2
               id="how-it-works-heading"
               className="font-display text-4xl font-bold uppercase tracking-[-0.03em] text-bone sm:text-5xl lg:text-6xl"
@@ -69,14 +62,11 @@ export function HowItWorksSection(): ReactElement {
             const Icon = step.icon;
             return (
               <li
-                key={step.number}
+                key={step.title}
                 className="sb-reveal group flex flex-col justify-between bg-surface p-8 transition-colors duration-200 hover:bg-elevated"
               >
                 <div>
-                  <div className="mb-8 flex items-center justify-between">
-                    <span className="font-mono text-xs font-semibold tracking-[0.16em] text-acid">
-                      STEP {step.number}
-                    </span>
+                  <div className="mb-8 flex items-center">
                     <span className="grid h-10 w-10 place-items-center border border-hairline bg-obsidian text-bone transition-colors duration-200 group-hover:border-acid group-hover:text-acid">
                       <Icon aria-hidden={true} className="h-4 w-4" />
                     </span>

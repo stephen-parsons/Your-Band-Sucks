@@ -44,9 +44,6 @@ export function Leaderboard(): ReactElement {
     <div className="w-full">
       <div className="sb-reveal mb-8 flex flex-col justify-between gap-6 border-b border-hairline pb-6 md:flex-row md:items-end">
         <div>
-          <p className="mb-2 font-mono text-xs uppercase tracking-[0.2em] text-acid">
-            04 / Climb The Ladder
-          </p>
           <h2
             id="leaderboard-heading"
             className="font-display text-3xl font-bold uppercase tracking-[-0.03em] text-bone sm:text-5xl"

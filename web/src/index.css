@@ -107,6 +107,11 @@
     infinite;
 }
 
+/* A real border would leave 1px of inner scroll and block fullPage navigation */
+.sb-section-divider {
+  box-shadow: inset 0 1px 0 theme("colors.hairline");
+}
+
 /* Staggered reveal on active fullPage section */
 .sb-reveal {
   opacity: 0;

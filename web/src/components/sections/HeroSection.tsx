@@ -38,7 +38,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
       aria-labelledby="hero-heading"
       className="section sb-grid-bg relative bg-obsidian"
     >
-      <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-between px-6 pb-12 pt-28 lg:px-10">
+      <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-between px-6 pb-8 pt-24 lg:px-10">
         <div className="sb-reveal flex items-center justify-between border-b border-hairline pb-4">
           <div className="flex items-center gap-3 font-mono text-xs uppercase tracking-[0.16em] text-muted">
             <Radio aria-hidden="true" className="h-3.5 w-3.5 text-acid" />
@@ -49,20 +49,17 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
           </span>
         </div>
 
-        <div className="grid items-end gap-12 py-10 lg:grid-cols-12">
+        <div className="grid items-end gap-12 py-6 lg:grid-cols-12">
           <div className="sb-reveal lg:col-span-8">
-            <p className="mb-5 font-mono text-xs uppercase tracking-[0.2em] text-acid">
-              01 / Drop The Ego
-            </p>
             <h1
               id="hero-heading"
-              className="font-display text-5xl font-bold uppercase leading-[0.94] tracking-[-0.04em] text-bone sm:text-6xl lg:text-8xl"
+              className="font-display text-5xl font-bold uppercase leading-[0.94] tracking-[-0.04em] text-bone sm:text-6xl sm:leading-[0.94] lg:text-[clamp(3.75rem,10.5vh,6rem)] lg:leading-[0.94]"
             >
               Upload Your Track.
               <br />
               <span className="text-muted">Survive The Crowd.</span>
             </h1>
-            <p className="mt-8 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted sm:text-lg">
               <span translate="no" className="font-medium text-bone">
                 Subband
               </span>{" "}
@@ -71,7 +68,7 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
               Top 10. Every dislike drags you straight to the bottom.
             </p>
 
-            <div className="mt-10 flex flex-wrap items-center gap-4">
+            <div className="mt-8 flex flex-wrap items-center gap-4">
               <a
                 href="#leaderboard"
                 onClick={(event) => {
@@ -144,9 +141,8 @@ export function HeroSection({ onNavigate }: HeroSectionProps): ReactElement {
           </div>
         </div>
 
-        <div className="sb-reveal flex items-center justify-between border-t border-hairline pt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
+        <div className="sb-reveal flex items-center border-t border-hairline pt-4 font-mono text-[11px] uppercase tracking-[0.16em] text-muted">
           <span>Scroll or use arrow keys to navigate</span>
-          <span>Section 01 / 04</span>
         </div>
       </div>
     </section>

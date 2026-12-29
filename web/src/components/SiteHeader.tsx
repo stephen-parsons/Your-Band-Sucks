@@ -5,14 +5,13 @@ import type { ReactElement } from "react";
 interface NavItem {
   anchor: SectionAnchor;
   label: string;
-  index: string;
 }
 
 const NAV_ITEMS: readonly NavItem[] = [
-  { anchor: "hero", label: "Overview", index: "01" },
-  { anchor: "how-it-works", label: "How It Works", index: "02" },
-  { anchor: "features", label: "The Platform", index: "03" },
-  { anchor: "leaderboard", label: "Top 10", index: "04" },
+  { anchor: "hero", label: "Overview" },
+  { anchor: "how-it-works", label: "How It Works" },
+  { anchor: "features", label: "The Platform" },
+  { anchor: "leaderboard", label: "Top 10" },
 ];
 
 interface SiteHeaderProps {
@@ -73,15 +72,12 @@ export function SiteHeader({
                   event.preventDefault();
                   onNavigate(item.anchor);
                 }}
-                className={`flex items-center gap-2 border px-3.5 py-2 font-mono text-xs uppercase tracking-[0.12em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acid ${
+                className={`flex items-center border px-3.5 py-2 font-mono text-xs uppercase tracking-[0.12em] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acid ${
                   isActive
                     ? "border-acid/70 bg-elevated text-acid"
                     : "border-transparent text-muted hover:border-hairline hover:text-bone"
                 }`}
               >
-                <span aria-hidden="true" className="text-[10px] opacity-60">
-                  {item.index}
-                </span>
                 <span>{item.label}</span>
               </a>
             );
