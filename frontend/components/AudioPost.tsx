@@ -1,16 +1,22 @@
 import { FontSize, Palette, Spacing } from "@/constants/theme";
+import { useVotePrompt, VotePromptConfig } from "@/hooks/use-vote-prompt";
 import { Post } from "@/service/posts";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Link, useIsFocused } from "@react-navigation/native";
 import { Image } from "expo-image";
-import React, { memo, useCallback, useEffect, useState } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
 import { LayoutChangeEvent, StyleSheet, View } from "react-native";
-import { Gesture, GestureDetector } from "react-native-gesture-handler";
+import {
+  Gesture,
+  GestureDetector,
+  PanGesture,
+} from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSpring,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import AudioProvider, {
   ON_POSITION_CHANGED_INTERVAL,
 } from "../audio/AudioManager";
@@ -19,6 +25,10 @@ import S3Image from "./S3Image";
 import { ThemedText } from "./themed-text";
 import { Button, ButtonForeground, ButtonText } from "./ui/Button";
 import { LikeBar } from "./ui/LikeButton";
+import {
+  useVotePromptScale,
+  VotePromptHighlight,
+} from "./ui/VotePromptHighlight";
 
 const THUMB_SIZE = 12; // same as in styles
 
@@ -49,6 +59,18 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   const [positionText, setPositionText] = useState(0);
   const [durationText, setDurationText] = useState(0);
   const isFocused = useIsFocused();
+  const [hasVoted, setHasVoted] = useState(false);
+
+  const isPromptEnabled =
+    Boolean(pageHeight) &&
+    !likeDisabled &&
+    !hasVoted &&
+    typeof like !== "string";
+  const { intensity: promptIntensity, trigger: triggerPrompt } =
+    useVotePrompt(isPromptEnabled);
+  const promptScaleStyle = useVotePromptScale(promptIntensity);
+
+  const onVote = useCallback((): void => setHasVoted(true), []);
 
   /**
    * Audio player progress expressed as a decimal value between 0-1
@@ -128,29 +150,45 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
    * Seek to new position by updating the AudioProvider and ui elements on end.
    * Must run on JS thread to handle audio management.
    */
-  const panGesture = Gesture.Pan()
-    .onStart(() => {
-      AudioProvider.pause();
-      setIsPlaying(false);
-      thumbScale.set(withSpring(1.4));
-    })
-    .onUpdate((event) => {
-      // `event.x` is relative to the track itself.
-      const measuredWidth = trackWidth.get();
-      if (measuredWidth <= 0) return;
-      progress.set(withBoundary(event.x / measuredWidth, 1));
-    })
-    .onEnd(() => {
-      thumbScale.set(withSpring(1));
-      //Reset the player when new progress is begining or ending of song
-      if (progress.get() === 1 || progress.get() === 0) {
-        onEndCallback();
-        return;
-      }
-      //Seek to new timestamp of song
-      seekToPosition();
-    })
-    .runOnJS(true);
+  const panGesture = useMemo(
+    (): PanGesture =>
+      Gesture.Pan()
+        .onStart(() => {
+          AudioProvider.pause();
+          setIsPlaying(false);
+          thumbScale.set(withSpring(1.4));
+        })
+        .onUpdate((event) => {
+          // `event.x` is relative to the track itself.
+          const measuredWidth = trackWidth.get();
+          if (measuredWidth <= 0) return;
+          progress.set(withBoundary(event.x / measuredWidth, 1));
+        })
+        .onEnd(() => {
+          thumbScale.set(withSpring(1));
+          //Reset the player when new progress is begining or ending of song
+          if (progress.get() === 1 || progress.get() === 0) {
+            onEndCallback();
+            return;
+          }
+          //Seek to new timestamp of song
+          seekToPosition();
+        })
+        .runOnJS(true),
+    [progress, thumbScale, trackWidth, onEndCallback, seekToPosition],
+  );
+
+  const promptGesture = useMemo((): PanGesture => {
+    const { activationOffset, failOffset } = VotePromptConfig;
+    return Gesture.Pan()
+      .enabled(isPromptEnabled)
+      .activeOffsetY([-activationOffset, activationOffset])
+      .failOffsetX([-failOffset, failOffset])
+      .requireExternalGestureToFail(panGesture)
+      .onStart(() => {
+        scheduleOnRN(triggerPrompt);
+      });
+  }, [isPromptEnabled, panGesture, triggerPrompt]);
 
   //Auto pause if screen unfocused
   useEffect(() => {
@@ -210,97 +248,114 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   };
 
   return (
-    <View
-      id={"audio-post-" + id}
-      style={[
-        styles.container,
-        pageHeight ? { height: pageHeight } : styles.fill,
-      ]}
-    >
-      <View style={styles.header}>
-        {avatar ? <S3Image source={avatar} style={styles.avatar} /> : null}
-        <View style={styles.headerText}>
-          <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
-            {title}
-          </ThemedText>
-          <ThemedText type="label" numberOfLines={1}>
-            Posted by: {name}
-          </ThemedText>
-        </View>
-      </View>
-
-      {image ? (
-        <Image
-          source={{ uri: image }}
-          style={styles.image}
-          contentFit="cover"
-        />
-      ) : (
-        <View style={styles.visualizer}>
-          <AudioVisualizer isPlaying={isPlaying} id={id} />
-        </View>
-      )}
-
-      <View style={styles.body}>
-        <Button onPress={handlePlayPause}>
-          <MaterialCommunityIcons
-            name={isLoadingAudio ? "loading" : isPlaying ? "pause" : "play"}
-            size={18}
-            color={ButtonForeground.primary}
-          />
-          <ButtonText>
-            {isLoadingAudio ? "Loading..." : isPlaying ? "Pause" : "Play"}
-          </ButtonText>
-        </Button>
-
-        <View style={styles.progressContainer}>
-          <ThemedText type="mono" style={styles.time}>
-            {formatTime(positionText)}
-          </ThemedText>
-
-          <GestureDetector gesture={panGesture}>
-            <View style={styles.progressHitArea} onLayout={onTrackLayout}>
-              <View pointerEvents="none" style={styles.progressBar}>
-                <Animated.View style={[styles.progress, progressFillStyle]} />
-              </View>
-              <Animated.View
-                pointerEvents="none"
-                style={[styles.thumb, thumbStyle]}
-              />
-            </View>
-          </GestureDetector>
-
-          <ThemedText type="mono" style={[styles.time, styles.timeEnd]}>
-            {formatTime(durationText)}
-          </ThemedText>
-        </View>
-
-        {!likeDisabled ? <LikeBar songId={id} like={like} /> : null}
-
-        {description ? (
-          <ThemedText type="muted" numberOfLines={2}>
-            {description}
-          </ThemedText>
-        ) : null}
-
-        {tags.length > 0 ? (
-          <View style={styles.tagsContainer}>
-            {tags.map((tag, index) => (
-              <Link
-                key={index}
-                style={styles.tag}
-                onPress={() => console.info("Link clicked")}
-                action={{ type: "NONE" }}
-              >
-                <ThemedText type="mono" style={styles.tagText}>
-                  {`#${tag.description}`}
-                </ThemedText>
-              </Link>
-            ))}
+    <GestureDetector gesture={promptGesture}>
+      <View
+        id={"audio-post-" + id}
+        style={[
+          styles.container,
+          pageHeight ? { height: pageHeight } : styles.fill,
+        ]}
+      >
+        <View style={styles.header}>
+          {avatar ? <S3Image source={avatar} style={styles.avatar} /> : null}
+          <View style={styles.headerText}>
+            <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
+              {title}
+            </ThemedText>
+            <ThemedText type="label" numberOfLines={1}>
+              Posted by: {name}
+            </ThemedText>
           </View>
-        ) : null}
+        </View>
+
+        {image ? (
+          <Image
+            source={{ uri: image }}
+            style={styles.image}
+            contentFit="cover"
+          />
+        ) : (
+          <View style={styles.visualizer}>
+            <AudioVisualizer isPlaying={isPlaying} id={id} />
+          </View>
+        )}
+
+        <View style={styles.body}>
+          <Animated.View style={promptScaleStyle}>
+            <Button onPress={handlePlayPause}>
+              {isPromptEnabled ? (
+                <VotePromptHighlight
+                  intensity={promptIntensity}
+                  variant="play"
+                />
+              ) : null}
+              <MaterialCommunityIcons
+                name={isLoadingAudio ? "loading" : isPlaying ? "pause" : "play"}
+                size={18}
+                color={ButtonForeground.primary}
+              />
+              <ButtonText>
+                {isLoadingAudio ? "Loading..." : isPlaying ? "Pause" : "Play"}
+              </ButtonText>
+            </Button>
+          </Animated.View>
+
+          <View style={styles.progressContainer}>
+            <ThemedText type="mono" style={styles.time}>
+              {formatTime(positionText)}
+            </ThemedText>
+
+            <GestureDetector gesture={panGesture}>
+              <View style={styles.progressHitArea} onLayout={onTrackLayout}>
+                <View pointerEvents="none" style={styles.progressBar}>
+                  <Animated.View style={[styles.progress, progressFillStyle]} />
+                </View>
+                <Animated.View
+                  pointerEvents="none"
+                  style={[styles.thumb, thumbStyle]}
+                />
+              </View>
+            </GestureDetector>
+
+            <ThemedText type="mono" style={[styles.time, styles.timeEnd]}>
+              {formatTime(durationText)}
+            </ThemedText>
+          </View>
+
+          {!likeDisabled ? (
+            <LikeBar
+              songId={id}
+              like={like}
+              promptIntensity={isPromptEnabled ? promptIntensity : undefined}
+              onVote={onVote}
+            />
+          ) : null}
+
+          {description ? (
+            <ThemedText type="muted" numberOfLines={2}>
+              {description}
+            </ThemedText>
+          ) : null}
+
+          {tags.length > 0 ? (
+            <View style={styles.tagsContainer}>
+              {tags.map((tag, index) => (
+                <Link
+                  key={index}
+                  style={styles.tag}
+                  onPress={() => console.info("Link clicked")}
+                  action={{ type: "NONE" }}
+                >
+                  <ThemedText type="mono" style={styles.tagText}>
+                    {`#${tag.description}`}
+                  </ThemedText>
+                </Link>
+              ))}
+            </View>
+          ) : null}
+        </View>
       </View>
-    </View>
+    </GestureDetector>
   );
 };
 

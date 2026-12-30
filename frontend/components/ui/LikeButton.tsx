@@ -1,7 +1,7 @@
 import { Palette, Spacing } from "@/constants/theme";
 import { Post } from "@/service/posts";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
-import { memo, useCallback, useState } from "react";
+import { memo, ReactElement, useCallback, useState } from "react";
 import { Pressable, StyleSheet, Vibration, View } from "react-native";
 import Animated, {
   Extrapolation,
@@ -14,10 +14,17 @@ import Animated, {
 } from "react-native-reanimated";
 import { usePostContext } from "../PostProvider";
 import { ThemedText } from "../themed-text";
+import {
+  useVotePromptScale,
+  VotePromptHighlight,
+} from "./VotePromptHighlight";
 
 interface LikeBarProps {
   like: Post["like"];
   songId: Post["id"];
+  promptIntensity?: SharedValue<number>;
+  /** Called on the first vote, before the server responds. */
+  onVote?: () => void;
 }
 
 interface LikeButtonProps {
@@ -148,27 +155,47 @@ function LikeButtonComponent({
 
 const LikeButton = memo(LikeButtonComponent);
 
-function LikeBarComponent({ songId, like }: LikeBarProps) {
+function LikeBarComponent({
+  songId,
+  like,
+  promptIntensity,
+  onVote,
+}: LikeBarProps): ReactElement {
   //keep track of whether the user has liked or disliked yet.
   //if `voted` is undefined, no selection has been made.
   const [voted, setVoted] = useState<LikeBarProps["like"]>(like);
   const likedSharedValue = useSharedValue(likeToInt(like));
+  const scaleStyle = useVotePromptScale(promptIntensity);
+
+  const handleVoted = useCallback(
+    (next: LikeBarProps["like"]): void => {
+      if (!voted) onVote?.();
+      setVoted(next);
+    },
+    [voted, onVote],
+  );
+
+  const highlight = promptIntensity ? (
+    <VotePromptHighlight intensity={promptIntensity} />
+  ) : null;
 
   return (
-    <View style={styles.likeButton}>
+    <Animated.View style={[styles.likeButton, scaleStyle]}>
       <View style={styles.likeView}>
+        {highlight}
         <LikeButton
           songId={songId}
           variant="like"
           likedSharedValue={likedSharedValue}
           voted={voted}
-          setVoted={setVoted}
+          setVoted={handleVoted}
         />
         <ThemedText type="label" style={styles.likeText}>
           This rules!
         </ThemedText>
       </View>
       <View style={styles.likeView}>
+        {highlight}
         <ThemedText type="label" style={styles.likeText}>
           idk, kinda whack...
         </ThemedText>
@@ -177,10 +204,10 @@ function LikeBarComponent({ songId, like }: LikeBarProps) {
           variant="dislike"
           likedSharedValue={likedSharedValue}
           voted={voted}
-          setVoted={setVoted}
+          setVoted={handleVoted}
         />
       </View>
-    </View>
+    </Animated.View>
   );
 }
 
