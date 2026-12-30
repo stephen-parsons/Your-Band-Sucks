@@ -237,7 +237,6 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
         />
       ) : (
         <View style={styles.visualizer}>
-          <View pointerEvents="none" style={styles.visualizerAxis} />
           <AudioVisualizer isPlaying={isPlaying} id={id} />
         </View>
       )}
@@ -345,14 +344,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderColor: Palette.hairline,
     overflow: "hidden",
-  },
-  visualizerAxis: {
-    position: "absolute",
-    left: 0,
-    right: 0,
-    top: "50%",
-    height: 1,
-    backgroundColor: Palette.hairline,
   },
   body: {
     padding: Spacing.lg,

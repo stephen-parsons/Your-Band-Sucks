@@ -1,97 +1,124 @@
 import { Palette } from "@/constants/theme";
-import { Canvas, Path, Skia } from "@shopify/react-native-skia";
-import React, { useEffect } from "react";
-import { StyleSheet } from "react-native";
-import { useSharedValue } from "react-native-reanimated";
-import AudioProvider from "../audio/AudioManager";
+import {
+  Canvas,
+  createPicture,
+  Picture,
+  type SkCanvas,
+  type SkPicture,
+} from "@shopify/react-native-skia";
+import React, { useEffect, useRef, type ReactElement } from "react";
+import { StyleSheet, View } from "react-native";
+import {
+  useDerivedValue,
+  useReducedMotion,
+  useSharedValue,
+} from "react-native-reanimated";
+import { getAnalyser } from "./visualizer/analyser";
+import type { VisualizerMode } from "./visualizer/config";
+import { drawBars, drawOrbit, drawWave } from "./visualizer/draw";
+import {
+  createVisualizerEngine,
+  type VisualizerEngine,
+} from "./visualizer/engine";
+import { useVisualizerMode } from "./visualizer/store";
+import { VisualizerSwitcher } from "./visualizer/VisualizerSwitcher";
 
-const FFT_SIZE = 512;
-
-export default function SkiaVisualizer({
-  isPlaying,
-  id,
-}: {
+interface AudioVisualizerProps {
   isPlaying: boolean;
   id: number;
-}) {
-  const size = useSharedValue({ width: 0, height: 0 });
-  const waveformPath = useSharedValue(Skia.Path.Make());
-  const spectrumPath = useSharedValue(Skia.Path.Make());
+}
 
-  const timeData = new Uint8Array(FFT_SIZE);
-  const freqData = new Uint8Array(FFT_SIZE / 2);
+interface VisualizerFrame {
+  mode: VisualizerMode;
+  data: number[];
+}
+
+interface EngineState {
+  engine: VisualizerEngine;
+  mode: VisualizerMode;
+  active: boolean;
+}
+
+export default function AudioVisualizer({
+  isPlaying,
+  id,
+}: AudioVisualizerProps): ReactElement {
+  const mode = useVisualizerMode();
+  const reducedMotion = useReducedMotion();
+  const size = useSharedValue({ width: 0, height: 0 });
+  const frame = useSharedValue<VisualizerFrame>({ mode: "wave", data: [] });
+  const stateRef = useRef<EngineState | null>(null);
 
   useEffect(() => {
-    let raf: number = 0;
-
-    if (isPlaying) {
-      raf = requestAnimationFrame(loop);
-    } else {
-      cancelAnimationFrame(raf);
+    let state = stateRef.current;
+    if (!state || state.mode !== mode) {
+      const engine = state?.engine ?? createVisualizerEngine();
+      state = { engine, mode, active: false };
+      stateRef.current = state;
+      frame.set({ mode, data: engine.reset(mode) });
     }
+    const current = state;
+    current.engine.setReducedMotion(reducedMotion);
 
+    // Idle visualizers in the feed should not start a loop.
+    if (!isPlaying && !current.active) return;
+
+    let raf = 0;
+    let last = performance.now();
+
+    const tick = (now: number): void => {
+      const analyser = isPlaying ? getAnalyser(id) : null;
+      const running = current.engine.step(analyser, (now - last) / 1000);
+      last = now;
+      if (mode !== "wave" || analyser) {
+        frame.set({ mode, data: current.engine.frame() });
+      }
+      current.active = running;
+      if (running || isPlaying) raf = requestAnimationFrame(tick);
+    };
+
+    raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying]);
+  }, [isPlaying, id, mode, reducedMotion, frame]);
 
-  const loop = () => {
-    const analyser = AudioProvider.analyzer;
-    if (!analyser) return;
-
-    const { height, width } = size.get();
-
-    analyser.getByteTimeDomainData(timeData);
-    analyser.getByteFrequencyData(freqData);
-
-    // -------- Waveform --------
-    const wavePath = Skia.Path.Make();
-    const slice = width / FFT_SIZE;
-
-    for (let i = 0; i < FFT_SIZE; i++) {
-      const x = i * slice;
-      const y = (timeData[i] / 255) * height;
-
-      if (i === 0) wavePath.moveTo(x, y);
-      else wavePath.lineTo(x, y);
-    }
-
-    waveformPath.set(wavePath);
-
-    // // -------- Spectrum --------
-    // const specPath = Skia.Path.Make();
-    // const barWidth = width / (FFT_SIZE / 2);
-
-    // for (let i = 0; i < FFT_SIZE / 2; i++) {
-    //   const x = i * barWidth;
-    //   const h = (freqData[i] / 255) * height * 0.6;
-
-    //   specPath.addRect({
-    //     x,
-    //     y: height - h,
-    //     width: barWidth - 2,
-    //     height: h,
-    //   });
-    // }
-
-    // spectrumPath.value = specPath;
-
-    requestAnimationFrame(loop);
-  };
+  const picture = useDerivedValue<SkPicture>(() => {
+    const { width, height } = size.get();
+    const { mode: drawnMode, data } = frame.get();
+    return createPicture(
+      (canvas: SkCanvas) => {
+        "worklet";
+        if (width <= 0 || height <= 0) return;
+        if (drawnMode === "bars") drawBars(canvas, data, width, height);
+        else if (drawnMode === "orbit") drawOrbit(canvas, data, width, height);
+        else drawWave(canvas, data, width, height);
+      },
+      { width: Math.max(1, width), height: Math.max(1, height) },
+    );
+  });
 
   return (
-    <Canvas style={styles.container} onSize={size}>
-      <Path
-        path={waveformPath}
-        color={Palette.acid}
-        style="stroke"
-        strokeWidth={2}
-      />
-      {/* <Path path={spectrumPath} color="cyan" /> */}
-    </Canvas>
+    <View style={styles.container}>
+      {mode === "wave" ? (
+        <View pointerEvents="none" style={styles.axis} />
+      ) : null}
+      <Canvas style={styles.container} onSize={size}>
+        <Picture picture={picture} />
+      </Canvas>
+      <VisualizerSwitcher mode={mode} />
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
+  },
+  axis: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "50%",
+    height: 1,
+    backgroundColor: Palette.hairline,
   },
 });
