@@ -63,6 +63,7 @@ export type Posts = Post[];
 
 export class PostService extends ApiService {
   private updateLikeStatusState?: (id: number, status: Like) => void;
+  private pendingLikes = new Set<Promise<unknown>>();
 
   constructor(
     apiClient: typeof fetch,
@@ -119,19 +120,30 @@ export class PostService extends ApiService {
     });
   }
 
+  /** Resolves once every in-flight vote has settled. */
+  public async waitForPendingLikes(): Promise<void> {
+    await Promise.allSettled(Array.from(this.pendingLikes));
+  }
+
   public async updateLikeStatus({
     liked,
     songId,
   }: LikeRequestBody): Promise<unknown> {
-    const data = await this.fetch<unknown>("/posts/like", {
+    const request = this.fetch<unknown>("/posts/like", {
       method: "POST",
       body: JSON.stringify({
         liked,
         songId,
       }),
     });
-    this.updateLikeStatusState?.(songId, liked ? "like" : "dislike");
-    return data;
+    this.pendingLikes.add(request);
+    try {
+      const data = await request;
+      this.updateLikeStatusState?.(songId, liked ? "like" : "dislike");
+      return data;
+    } finally {
+      this.pendingLikes.delete(request);
+    }
   }
 }
 

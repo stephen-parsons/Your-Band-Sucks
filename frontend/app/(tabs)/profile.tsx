@@ -1,15 +1,15 @@
 import { ErrorModal } from "@/components/ErrorModal";
-import { Loader } from "@/components/ui/Loader";
-import { Palette, Spacing } from "@/constants/theme";
 import AccountProfile from "@/components/Profile";
+import { Loader } from "@/components/ui/Loader";
 import { useWebSocketContext } from "@/components/WebSocketProvider";
+import { Palette, Spacing } from "@/constants/theme";
 import { useErrorRetry } from "@/hooks/use-error-retry";
 import useMostPopularSongs from "@/hooks/use-most-popular-songs";
 import useRecentlyLikedSongs from "@/hooks/use-recently-liked-songs";
 import { UserProfile, UserService } from "@/service/user";
 import { bumpLikeCountIfPresent } from "@/util/likeCountList";
 import { LikeCountUpdatePayload } from "@/util/websocket";
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useAuthContext } from "../auth";
@@ -42,7 +42,13 @@ export default function Profile() {
   const popular = useMostPopularSongs({ enabled: !!user, service });
   const liked = useRecentlyLikedSongs({ enabled: !!user, service });
 
+  const { refetch: refetchPopular } = popular;
+  const { refetch: refetchLiked } = liked;
+  const profileVersionRef = useRef<number>(0);
+
   const refreshData = useCallback(() => {
+    // Discard any background refetch that started before this reset.
+    profileVersionRef.current++;
     setUser(null);
   }, []);
 
@@ -110,6 +116,39 @@ export default function Profile() {
       void fetchUser();
     }
   }, [user, isAuthenticated, fetchUser, error]);
+
+  /** Refresh every profile list in place, without the full-screen loader. */
+  const refetchLists = useCallback(async (): Promise<void> => {
+    if (!isAuthenticated || !user) return;
+    void refetchPopular();
+    void refetchLiked();
+
+    const version = ++profileVersionRef.current;
+    try {
+      const result = await service.getUserProfile();
+      if (result && version === profileVersionRef.current) setUser(result);
+    } catch (e) {
+      console.error("Couldn't refresh user profile: ", e);
+    }
+  }, [isAuthenticated, user, service, refetchPopular, refetchLiked]);
+
+  // Held in a ref so the focus effect only runs when focus actually changes.
+  const refetchListsRef = useRef(refetchLists);
+  useEffect(() => {
+    refetchListsRef.current = refetchLists;
+  }, [refetchLists]);
+
+  const hasFocusedRef = useRef<boolean>(false);
+  useFocusEffect(
+    useCallback(() => {
+      // The initial mount already loads everything.
+      if (!hasFocusedRef.current) {
+        hasFocusedRef.current = true;
+        return;
+      }
+      void refetchListsRef.current();
+    }, []),
+  );
 
   return (
     <View style={styles.container}>

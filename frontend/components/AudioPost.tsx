@@ -4,7 +4,14 @@ import { Post } from "@/service/posts";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Link, useIsFocused } from "@react-navigation/native";
 import { Image } from "expo-image";
-import React, { memo, useCallback, useEffect, useMemo, useState } from "react";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { LayoutChangeEvent, StyleSheet, View } from "react-native";
 import {
   Gesture,
@@ -203,11 +210,21 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
     setIsPlaying(false);
   }, []);
 
+  const isMountedRef = useRef<boolean>(true);
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
   const play = useCallback(async () => {
     //initialize new node if current `playerNode` does not match by id
     if (AudioProvider.playerNode?.id !== id) {
       setIsLoadingAudio(true);
       await AudioProvider.setActivePlayer(id, url, updateValues);
+      // The post may have been removed (e.g. by a feed refresh) while loading.
+      if (!isMountedRef.current) return;
       AudioProvider.start(id);
       setDurationText(AudioProvider.audioBuffer?.buffer.duration || 0);
       //otherwise just resume the current player

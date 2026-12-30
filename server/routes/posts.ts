@@ -4,39 +4,38 @@ import express from "express";
 import { AuthenticatedRequest } from "..";
 import { cognitoAuthorizer } from "../authorizer";
 import {
-  fetchLeastLikedFromDb,
-  fetchMostLikedFromDb,
-  hydrateSongsByIds,
-  LEADERBOARD_LIMIT,
+    fetchLeastLikedFromDb,
+    fetchMostLikedFromDb,
+    hydrateSongsByIds,
+    LEADERBOARD_LIMIT,
 } from "../queries/leaderboard";
 import {
-  createSong,
-  FeedSongResult,
-  findLikeByUserAndSong,
-  getRecommendedFeed,
-  updateSongLikeCount,
-  upsertLikeDislike,
+    createSong,
+    FeedSongResult,
+    findLikeByUserAndSong,
+    getRecommendedFeed,
+    updateSongLikeCount,
+    upsertLikeDislike,
 } from "../queries/posts";
 import {
-  userPopularSongsCacheKey,
-  userPostsCacheKey,
-  userRecentUploadsCacheKey,
+    userLikedSongsCacheKey,
+    userPopularSongsCacheKey,
+    userRecentUploadsCacheKey,
 } from "../redis/keys";
 import {
-  ensureLeaderboardSeeded,
-  zAddSongScore,
-  zBottomSongs,
-  zTopSongs,
+    ensureLeaderboardSeeded,
+    zAddSongScore,
+    zBottomSongs,
+    zTopSongs,
 } from "../redis/leaderboard";
-import { delCacheItem, getCacheItem, setCacheItem } from "../redis/redis";
-import { serializeRealtimeLikeCounts } from "../serializers/likeCount";
-import { SerializedPost, serializePosts } from "../serializers/posts";
+import { delCacheItem } from "../redis/redis";
+import { serializePosts } from "../serializers/posts";
 import { BUCKETS, createPresignedUrlWithClientPUT } from "../service/S3Service";
 import { assertSafeFilename, UnsafeFilenameError } from "../util/filename";
 import { moduleLogger } from "../util/logger";
 import {
-  broadcastLikeCountUpdate,
-  notifySongLiked,
+    broadcastLikeCountUpdate,
+    notifySongLiked,
 } from "../websocket/publish";
 
 const DEFAULT_POST_LIMIT = 15;
@@ -47,24 +46,12 @@ const router = express.Router();
 
 router.use(cognitoAuthorizer);
 
+// The feed is intentionally uncached so every request reflects the database.
 router.get("/", async (req: AuthenticatedRequest, res) => {
-  const cachedItems = await getCacheItem<SerializedPost<FeedSongResult>[]>(
-    userPostsCacheKey(req.userId!),
-  );
-  if (cachedItems) {
-    const withRealtimeCounts = await serializeRealtimeLikeCounts(cachedItems);
-    return res.status(200).json(withRealtimeCounts);
-  }
-
-  postsLogger.warn("User posts cache not found, fetching posts...");
-
   try {
     const posts = await getRecommendedFeed(req.userId!, DEFAULT_POST_LIMIT);
     const serializedPosts = await serializePosts<FeedSongResult>(posts);
-    await setCacheItem(userPostsCacheKey(req.userId!), serializedPosts);
-    const withRealtimeCounts =
-      await serializeRealtimeLikeCounts(serializedPosts);
-    res.status(200).json(withRealtimeCounts);
+    res.set("Cache-Control", "no-store").status(200).json(serializedPosts);
   } catch (error) {
     postsLogger.error(error);
     res.status(500).json({ error: "Failed to fetch posts" });
@@ -96,8 +83,6 @@ router.post("/new", async (req: AuthenticatedRequest, res) => {
     // Profile tables that include the uploader's songs must refresh.
     await delCacheItem(userRecentUploadsCacheKey(userId));
     await delCacheItem(userPopularSongsCacheKey(userId));
-    // TODO: also invalidate userPostsCacheKey / other feed consumers when feed
-    // freshness after upload matters. liked-songs is usually unchanged by own upload.
     res.status(200).json(newSong);
   } catch (e) {
     postsLogger.error(e);
@@ -137,7 +122,6 @@ router.post("/pre-signed-url", async (req: AuthenticatedRequest, res) => {
   }
 });
 
-//TODO: check user's feed cache for eligibility to update
 router.post("/like", async (req: AuthenticatedRequest, res) => {
   const userId = req.userId!;
   try {
@@ -170,7 +154,16 @@ router.post("/like", async (req: AuthenticatedRequest, res) => {
 
     const song = await updateSongLikeCount(songId, liked, incrementAmount);
 
-    await zAddSongScore(song.id, song.likeCount);
+    // Any vote can reorder the author's popular songs. The voter's liked songs
+    // only change on a like, or when a previous like becomes a dislike.
+    const likedSongsChanged = liked || likeResult?.type === "LIKE";
+    await Promise.all([
+      zAddSongScore(song.id, song.likeCount),
+      delCacheItem(userPopularSongsCacheKey(song.userId)),
+      likedSongsChanged
+        ? delCacheItem(userLikedSongsCacheKey(userId))
+        : Promise.resolve(false),
+    ]);
 
     broadcastLikeCountUpdate({
       songId: song.id,

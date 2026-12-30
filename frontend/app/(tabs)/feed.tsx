@@ -2,16 +2,21 @@ import AudioProvider from "@/audio/AudioManager";
 import { AudioPost } from "@/components/AudioPost";
 import { ErrorModal } from "@/components/ErrorModal";
 import { usePostContext } from "@/components/PostProvider";
+import { ThemedText } from "@/components/themed-text";
 import { Header } from "@/components/ui/Header";
 import { Loader } from "@/components/ui/Loader";
-import { Palette, Spacing } from "@/constants/theme";
+import { Palette, Spacing, Tints } from "@/constants/theme";
 import { useErrorRetry } from "@/hooks/use-error-retry";
 import { Post } from "@/service/posts";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
+  AccessibilityInfo,
+  ActivityIndicator,
   FlatList,
   LayoutChangeEvent,
   ListRenderItem,
+  Pressable,
   StyleSheet,
   View,
   ViewabilityConfig,
@@ -21,8 +26,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 const keyExtractor = (post: Post): string => post.id.toString();
 
+const REFRESH_ERROR_MESSAGE = "Couldn't refresh. Try again.";
+const REFRESH_ERROR_DURATION_MS = 3000;
+
 export default function Feed() {
-  const { posts, isLoading, error, retry } = usePostContext();
+  const { posts, isLoading, isRefreshing, error, retry, refresh } =
+    usePostContext();
   const { retryCount, onRetry } = useErrorRetry();
 
   //track the current item in order to determine scroll enabling
@@ -77,6 +86,33 @@ export default function Feed() {
     [pageHeight],
   );
 
+  // Bumped after each refresh to remount the list at the top with reset posts.
+  const [feedVersion, setFeedVersion] = useState<number>(0);
+  const [refreshFailed, setRefreshFailed] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!refreshFailed) return;
+    const timeout = setTimeout(
+      () => setRefreshFailed(false),
+      REFRESH_ERROR_DURATION_MS,
+    );
+    return () => clearTimeout(timeout);
+  }, [refreshFailed]);
+
+  const onRefresh = useCallback(async (): Promise<void> => {
+    setRefreshFailed(false);
+    const result = await refresh();
+    if (result.status === "skipped") return;
+    if (result.status === "failed") {
+      setRefreshFailed(true);
+      AccessibilityInfo.announceForAccessibility(REFRESH_ERROR_MESSAGE);
+      return;
+    }
+    AudioProvider.clearActivePlayer();
+    setCurrentItem(result.posts[0]?.id ?? 0);
+    setFeedVersion((version) => version + 1);
+  }, [refresh]);
+
   return (
     <SafeAreaView
       edges={{ top: "additive", bottom: "off" }}
@@ -92,11 +128,43 @@ export default function Feed() {
       {!isLoading && !error && posts ? (
         <>
           <View style={styles.header}>
-            <Header text={"Fresh tracks. Your call."} />
+            <Header
+              text={"Fresh tracks. Your call."}
+              action={
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.refreshButton,
+                    pressed ? styles.refreshButtonPressed : null,
+                  ]}
+                  hitSlop={8}
+                  disabled={isRefreshing}
+                  accessibilityRole="button"
+                  accessibilityLabel="Refresh feed"
+                  accessibilityState={{
+                    disabled: isRefreshing,
+                    busy: isRefreshing,
+                  }}
+                  onPress={onRefresh}
+                >
+                  {isRefreshing ? (
+                    <ActivityIndicator size="small" color={Palette.acid} />
+                  ) : (
+                    <MaterialCommunityIcons
+                      name="refresh"
+                      size={20}
+                      color={Palette.bone}
+                    />
+                  )}
+                </Pressable>
+              }
+            />
           </View>
           <View style={styles.viewport} onLayout={onViewportLayout}>
             {pageHeight > 0 ? (
               <FlatList
+                key={feedVersion}
+                // Votes cast mid-refresh could be missing from the new feed.
+                pointerEvents={isRefreshing ? "none" : "auto"}
                 data={posts}
                 keyExtractor={keyExtractor}
                 renderItem={renderItem}
@@ -109,6 +177,13 @@ export default function Feed() {
                 scrollEnabled={shouldScrollEnable}
                 getItemLayout={getItemLayout}
               />
+            ) : null}
+            {refreshFailed ? (
+              <View style={styles.refreshError} pointerEvents="none">
+                <ThemedText type="label" style={styles.refreshErrorText}>
+                  {REFRESH_ERROR_MESSAGE}
+                </ThemedText>
+              </View>
             ) : null}
           </View>
         </>
@@ -127,5 +202,31 @@ const styles = StyleSheet.create({
   },
   viewport: {
     flex: 1,
+  },
+  refreshButton: {
+    width: 34,
+    height: 34,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.surface,
+  },
+  refreshButtonPressed: {
+    borderColor: Palette.acid,
+    backgroundColor: Palette.elevated,
+  },
+  refreshError: {
+    position: "absolute",
+    top: Spacing.md,
+    alignSelf: "center",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.sm,
+    borderWidth: 1,
+    borderColor: Tints.negativeBorder,
+    backgroundColor: Palette.surface,
+  },
+  refreshErrorText: {
+    color: Palette.negative,
   },
 });

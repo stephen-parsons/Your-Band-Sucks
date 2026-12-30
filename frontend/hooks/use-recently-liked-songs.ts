@@ -1,8 +1,8 @@
+import useProfileSongs from "@/hooks/use-profile-songs";
 import { Posts } from "@/service/posts";
 import { UserService } from "@/service/user";
 import { bumpLikeCountIfPresent } from "@/util/likeCountList";
-import { LikeCountUpdatePayload } from "@/util/websocket";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback } from "react";
 
 interface UseRecentlyLikedSongsArgs {
   enabled: boolean;
@@ -12,39 +12,16 @@ interface UseRecentlyLikedSongsArgs {
 export default function useRecentlyLikedSongs({
   enabled,
   service,
-}: UseRecentlyLikedSongsArgs) {
-  const [songs, setSongs] = useState<Posts | null>(null);
-  const [isLoading, setIsLoading] = useState<boolean>(false);
-  const [error, setError] = useState<Error | null>(null);
-
-  useEffect(() => {
-    async function fetchSongs(): Promise<void> {
-      try {
-        console.info("Fetching recently liked songs...");
-        setIsLoading(true);
-        const result = await service.getRecentlyLikedSongs();
-        setSongs(result);
-        setIsLoading(false);
-      } catch (e) {
-        setError(e as Error);
-        console.error(e);
-        setIsLoading(false);
-      }
-    }
-    if (enabled && songs === null && !error) fetchSongs();
-  }, [enabled, songs, error, service]);
-
-  const applyLikeCountUpdate = useCallback(
-    (payload: LikeCountUpdatePayload): void => {
-      setSongs((prev) => {
-        if (!prev) {
-          return prev;
-        }
-        return bumpLikeCountIfPresent(prev, payload) ?? prev;
-      });
-    },
-    [],
+}: UseRecentlyLikedSongsArgs): ReturnType<typeof useProfileSongs> {
+  const fetchSongs = useCallback(
+    (): Promise<Posts> => service.getRecentlyLikedSongs(),
+    [service],
   );
 
-  return { songs, isLoading, error, applyLikeCountUpdate };
+  return useProfileSongs({
+    enabled,
+    label: "recently liked songs",
+    fetchSongs,
+    patchSongs: bumpLikeCountIfPresent,
+  });
 }

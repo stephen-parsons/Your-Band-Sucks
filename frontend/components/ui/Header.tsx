@@ -2,7 +2,7 @@ import { reveal } from "@/constants/motion";
 import { Palette, Spacing } from "@/constants/theme";
 import { FontAwesome5, MaterialCommunityIcons } from "@expo/vector-icons";
 import { signOut } from "aws-amplify/auth";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Modal, Pressable, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { ThemedText } from "../themed-text";
@@ -14,9 +14,12 @@ const ENTERING = reveal();
 export function Header({
   text,
   signOut: showSignOut,
+  action,
 }: {
   text: string;
   signOut?: boolean;
+  /** Optional control shown at the trailing edge. */
+  action?: ReactNode;
 }) {
   const [isModalVisible, setModalVisible] = useState(false);
   return (
@@ -30,6 +33,7 @@ export function Header({
         >
           {text}
         </ThemedText>
+        {action}
         {showSignOut ? (
           <Pressable
             style={styles.iconButton}

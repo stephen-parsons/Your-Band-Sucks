@@ -6,8 +6,13 @@ import {
   type SkCanvas,
   type SkPicture,
 } from "@shopify/react-native-skia";
-import React, { useEffect, useRef, type ReactElement } from "react";
-import { StyleSheet, View } from "react-native";
+import React, {
+  useCallback,
+  useEffect,
+  useRef,
+  type ReactElement,
+} from "react";
+import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
 import {
   useDerivedValue,
   useReducedMotion,
@@ -48,6 +53,16 @@ export default function AudioVisualizer({
   const size = useSharedValue({ width: 0, height: 0 });
   const frame = useSharedValue<VisualizerFrame>({ mode: "wave", data: [] });
   const stateRef = useRef<EngineState | null>(null);
+
+  // Measure the wrapper: Skia 2.2's `onSize` can crash natively when a
+  // canvas is torn down, e.g. while the feed remounts on refresh.
+  const onLayout = useCallback(
+    (event: LayoutChangeEvent): void => {
+      const { width, height } = event.nativeEvent.layout;
+      size.set({ width, height });
+    },
+    [size],
+  );
 
   useEffect(() => {
     let state = stateRef.current;
@@ -97,11 +112,11 @@ export default function AudioVisualizer({
   });
 
   return (
-    <View style={styles.container}>
+    <View style={styles.container} onLayout={onLayout}>
       {mode === "wave" ? (
         <View pointerEvents="none" style={styles.axis} />
       ) : null}
-      <Canvas style={styles.container} onSize={size}>
+      <Canvas style={styles.container}>
         <Picture picture={picture} />
       </Canvas>
       <VisualizerSwitcher mode={mode} />
