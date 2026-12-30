@@ -1,35 +1,26 @@
-import { useThemeColor } from "@/hooks/use-theme-color";
+import { FontSize, Palette, Spacing } from "@/constants/theme";
 import { Post } from "@/service/posts";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Link, useIsFocused } from "@react-navigation/native";
+import { Image } from "expo-image";
 import React, { memo, useCallback, useEffect, useState } from "react";
-import {
-    Dimensions,
-    Image,
-    StyleSheet,
-    TouchableOpacity,
-    View,
-} from "react-native";
+import { LayoutChangeEvent, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
-    useAnimatedStyle,
-    useSharedValue,
-    withSpring,
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
 } from "react-native-reanimated";
 import AudioProvider, {
-    ON_POSITION_CHANGED_INTERVAL,
+  ON_POSITION_CHANGED_INTERVAL,
 } from "../audio/AudioManager";
 import AudioVisualizer from "./AudioVisualizer";
 import S3Image from "./S3Image";
 import { ThemedText } from "./themed-text";
+import { Button, ButtonForeground, ButtonText } from "./ui/Button";
 import { LikeBar } from "./ui/LikeButton";
 
-const { width, height } = Dimensions.get("window");
-
-const HEIGHT_FULLSCREEN_OFFSET = 240;
-
-export const ITEM_HEIGHT = height - HEIGHT_FULLSCREEN_OFFSET;
-
-const THUMB_SIZE = 14; // same as in styles
+const THUMB_SIZE = 12; // same as in styles
 
 function withBoundary(val: number, end: number, start: number = 0) {
   return val > end ? end : val < start ? start : val;
@@ -37,6 +28,8 @@ function withBoundary(val: number, end: number, start: number = 0) {
 
 interface AudioPostProps extends Post {
   likeDisabled?: boolean;
+  /** Fixed page height in the feed. Fills its parent when omitted. */
+  pageHeight?: number;
 }
 
 const AudioPostComponent: React.FC<AudioPostProps> = ({
@@ -49,14 +42,13 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   id,
   like,
   likeDisabled = false,
+  pageHeight,
 }) => {
   const [isPlaying, setIsPlaying] = useState(false);
   const [isLoadingAudio, setIsLoadingAudio] = useState(false);
   const [positionText, setPositionText] = useState(0);
   const [durationText, setDurationText] = useState(0);
   const isFocused = useIsFocused();
-
-  const thumbColor = useThemeColor({}, "text");
 
   /**
    * Audio player progress expressed as a decimal value between 0-1
@@ -65,21 +57,21 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
    **/
   const progress = useSharedValue(0);
   const thumbScale = useSharedValue(1);
-  const thumbPosition = useSharedValue(0 - THUMB_SIZE / 2);
 
   /**
    * Current player position - should be kept in sync with `progress`.
    */
   const position = useSharedValue(0);
 
-  /**
-   * Width of progress container for the current audio track.
-   *
-   * Important: Subtract all padding and width audio playback markers
-   **/
-  const progressContainerWidth = width - 164;
-  const progressContainerStartPosition = 84;
-  const progressContainerEndPosition = progressContainerWidth;
+  /** Measured width of the progress track. */
+  const trackWidth = useSharedValue(0);
+
+  const onTrackLayout = useCallback(
+    (event: LayoutChangeEvent): void => {
+      trackWidth.set(event.nativeEvent.layout.width);
+    },
+    [trackWidth],
+  );
 
   /**
    * Callback for updating the position of various ui elements related to audio tracking.
@@ -88,11 +80,10 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   const updateValues = (newPosition: number) => {
     if (typeof newPosition !== "number") return;
     const durationValue = AudioProvider.audioBuffer?.buffer?.duration || 0;
-    position.value = newPosition;
-    progress.value = newPosition / durationValue;
-    //Update thumb position as song progresses
-    thumbPosition.value =
-      (newPosition / durationValue) * progressContainerWidth - THUMB_SIZE / 2;
+    position.set(newPosition);
+    progress.set(
+      durationValue > 0 ? withBoundary(newPosition / durationValue, 1) : 0,
+    );
     setPositionText(newPosition);
 
     /**
@@ -125,7 +116,7 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
    */
   const seekToPosition = useCallback(() => {
     const newTime =
-      progress.value * (AudioProvider.audioBuffer?.buffer.duration || 0);
+      progress.get() * (AudioProvider.audioBuffer?.buffer.duration || 0);
     updateValues(newTime);
     AudioProvider.resume(id, newTime);
     setIsPlaying(true);
@@ -141,26 +132,18 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
     .onStart(() => {
       AudioProvider.pause();
       setIsPlaying(false);
-      thumbScale.value = withSpring(1.4);
+      thumbScale.set(withSpring(1.4));
     })
     .onUpdate((event) => {
-      //Calculate the current position of the gesture relative to the progress bar.
-      const currPosition = event.absoluteX - progressContainerStartPosition;
-      //Update thumb position,
-      //Make sure not excede the end of the progress container.
-      thumbPosition.value = withBoundary(
-        currPosition,
-        progressContainerEndPosition,
-      );
-      //Calculate progress.
-      //make sure not to exceeed the end of the song.
-      const newProgress = currPosition / progressContainerWidth;
-      progress.value = withBoundary(newProgress, 1);
+      // `event.x` is relative to the track itself.
+      const measuredWidth = trackWidth.get();
+      if (measuredWidth <= 0) return;
+      progress.set(withBoundary(event.x / measuredWidth, 1));
     })
     .onEnd(() => {
-      thumbScale.value = withSpring(1);
+      thumbScale.set(withSpring(1));
       //Reset the player when new progress is begining or ending of song
-      if (progress.value === 1 || progress.value === 0) {
+      if (progress.get() === 1 || progress.get() === 0) {
         onEndCallback();
         return;
       }
@@ -203,15 +186,15 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
     }
   }, [isPlaying]);
 
-  //Animated thumb
   const thumbStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: thumbScale.value }],
-    left: thumbPosition.value,
+    transform: [
+      { translateX: progress.get() * trackWidth.get() - THUMB_SIZE / 2 },
+      { scale: thumbScale.get() },
+    ],
   }));
 
-  //Progress bar for player
-  const progressBarWidthStyle = useAnimatedStyle(() => ({
-    width: progress.value * progressContainerWidth,
+  const progressFillStyle = useAnimatedStyle(() => ({
+    transform: [{ scaleX: progress.get() }],
   }));
 
   /**
@@ -227,67 +210,96 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   };
 
   return (
-    <View id={"audio-post-" + id} style={styles.container}>
+    <View
+      id={"audio-post-" + id}
+      style={[
+        styles.container,
+        pageHeight ? { height: pageHeight } : styles.fill,
+      ]}
+    >
       <View style={styles.header}>
-        {avatar && <S3Image source={avatar} style={styles.avatar} />}
-        <ThemedText style={styles.title}>{title}</ThemedText>
+        {avatar ? <S3Image source={avatar} style={styles.avatar} /> : null}
+        <View style={styles.headerText}>
+          <ThemedText type="subtitle" numberOfLines={1} style={styles.title}>
+            {title}
+          </ThemedText>
+          <ThemedText type="label" numberOfLines={1}>
+            Posted by: {name}
+          </ThemedText>
+        </View>
       </View>
 
-      {image && <Image source={{ uri: image }} style={styles.image} />}
-      {!image && (
-        <View style={{ flex: 1, padding: 16 }}>
+      {image ? (
+        <Image
+          source={{ uri: image }}
+          style={styles.image}
+          contentFit="cover"
+        />
+      ) : (
+        <View style={styles.visualizer}>
+          <View pointerEvents="none" style={styles.visualizerAxis} />
           <AudioVisualizer isPlaying={isPlaying} id={id} />
         </View>
       )}
 
-      <View style={styles.audioContainer}>
-        <View>
-          <TouchableOpacity onPress={handlePlayPause} style={styles.playButton}>
-            <ThemedText style={styles.playText}>
-              {isLoadingAudio ? "Loading..." : isPlaying ? "Pause" : "Play"}
-            </ThemedText>
-          </TouchableOpacity>
-        </View>
+      <View style={styles.body}>
+        <Button onPress={handlePlayPause}>
+          <MaterialCommunityIcons
+            name={isLoadingAudio ? "loading" : isPlaying ? "pause" : "play"}
+            size={18}
+            color={ButtonForeground.primary}
+          />
+          <ButtonText>
+            {isLoadingAudio ? "Loading..." : isPlaying ? "Pause" : "Play"}
+          </ButtonText>
+        </Button>
 
         <View style={styles.progressContainer}>
-          <ThemedText style={styles.time}>
+          <ThemedText type="mono" style={styles.time}>
             {formatTime(positionText)}
           </ThemedText>
 
           <GestureDetector gesture={panGesture}>
-            <View style={styles.progressBar}>
-              <Animated.View style={[styles.progress, progressBarWidthStyle]} />
+            <View style={styles.progressHitArea} onLayout={onTrackLayout}>
+              <View pointerEvents="none" style={styles.progressBar}>
+                <Animated.View style={[styles.progress, progressFillStyle]} />
+              </View>
               <Animated.View
-                style={[
-                  { backgroundColor: thumbColor },
-                  styles.thumb,
-                  thumbStyle,
-                ]}
+                pointerEvents="none"
+                style={[styles.thumb, thumbStyle]}
               />
             </View>
           </GestureDetector>
 
-          <ThemedText style={styles.time}>
+          <ThemedText type="mono" style={[styles.time, styles.timeEnd]}>
             {formatTime(durationText)}
           </ThemedText>
         </View>
-      </View>
-      {!likeDisabled && <LikeBar songId={id} like={like} />}
 
-      <ThemedText style={styles.description}>{description}</ThemedText>
-      <ThemedText style={styles.userName}>Posted by: {name}</ThemedText>
+        {!likeDisabled ? <LikeBar songId={id} like={like} /> : null}
 
-      <View style={styles.tagsContainer}>
-        {tags.map((tag, index) => (
-          <Link
-            key={index}
-            style={styles.tag}
-            onPress={() => console.info("Link clicked")}
-            action={{ type: "NONE" }}
-          >
-            <ThemedText>{`#${tag.description}`}</ThemedText>
-          </Link>
-        ))}
+        {description ? (
+          <ThemedText type="muted" numberOfLines={2}>
+            {description}
+          </ThemedText>
+        ) : null}
+
+        {tags.length > 0 ? (
+          <View style={styles.tagsContainer}>
+            {tags.map((tag, index) => (
+              <Link
+                key={index}
+                style={styles.tag}
+                onPress={() => console.info("Link clicked")}
+                action={{ type: "NONE" }}
+              >
+                <ThemedText type="mono" style={styles.tagText}>
+                  {`#${tag.description}`}
+                </ThemedText>
+              </Link>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -297,88 +309,106 @@ export const AudioPost = memo(AudioPostComponent);
 
 const styles = StyleSheet.create({
   container: {
+    width: "100%",
+    backgroundColor: Palette.surface,
+    overflow: "hidden",
+  },
+  fill: {
     flex: 1,
-    backgroundColor: "#000",
-    minHeight: ITEM_HEIGHT,
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    padding: 12,
+    gap: Spacing.md,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md,
+  },
+  headerText: {
+    flex: 1,
   },
   avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: "#333",
-    marginRight: 10,
+    width: 40,
+    height: 40,
   },
   title: {
-    fontWeight: "bold",
+    textTransform: "uppercase",
   },
   image: {
-    width: width,
-    height: width,
+    flex: 1,
+    width: "100%",
   },
-  audioContainer: {
-    padding: 16,
+  visualizer: {
+    flex: 1,
+    paddingVertical: Spacing.sm,
+    backgroundColor: Palette.obsidian,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: Palette.hairline,
+    overflow: "hidden",
   },
-  playButton: {
-    backgroundColor: "#1DB954",
-    paddingVertical: 10,
-    borderRadius: 25,
-    alignItems: "center",
-    marginBottom: 12,
+  visualizerAxis: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    top: "50%",
+    height: 1,
+    backgroundColor: Palette.hairline,
   },
-  playText: {
-    fontWeight: "bold",
+  body: {
+    padding: Spacing.lg,
+    gap: Spacing.md,
   },
   progressContainer: {
     flexDirection: "row",
     alignItems: "center",
+    gap: Spacing.md,
   },
   time: {
-    color: "#aaa",
-    width: 40,
-    textAlign: "center",
+    color: Palette.muted,
+    minWidth: 40,
+    fontSize: FontSize.xs,
   },
-  progressBar: {
+  timeEnd: {
+    textAlign: "right",
+  },
+  progressHitArea: {
     flex: 1,
-    height: 6,
-    backgroundColor: "#333",
-    borderRadius: 3,
-    marginHorizontal: 8,
+    height: 28,
     justifyContent: "center",
   },
+  progressBar: {
+    height: 4,
+    backgroundColor: Palette.hairline,
+    overflow: "hidden",
+  },
   progress: {
-    height: 6,
-    backgroundColor: "#1DB954",
-    borderRadius: 3,
+    height: 4,
+    backgroundColor: Palette.acid,
+    transformOrigin: "left center",
   },
   thumb: {
     position: "absolute",
-    top: -4,
+    left: 0,
     width: THUMB_SIZE,
     height: THUMB_SIZE,
-    borderRadius: THUMB_SIZE / 2,
-  },
-  description: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-  },
-  userName: {
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    color: "#aaaaaa",
+    backgroundColor: Palette.bone,
   },
   tagsContainer: {
     flexDirection: "row",
     flexWrap: "wrap",
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    gap: Spacing.sm,
+    maxHeight: 60,
+    overflow: "hidden",
   },
   tag: {
-    color: "#1DA1F2",
-    marginRight: 8,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: 2,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.elevated,
+  },
+  tagText: {
+    color: Palette.acid,
+    fontSize: FontSize.xs,
   },
 });

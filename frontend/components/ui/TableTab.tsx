@@ -1,12 +1,13 @@
 import { ThemedText } from "@/components/themed-text";
+import { Palette, Spacing } from "@/constants/theme";
 import React from "react";
-import { ScrollView, StyleSheet, TouchableOpacity, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 
 interface TableTabProps<T extends string> {
   tabs: readonly T[];
   activeTab: T;
   onChange: (tab: T) => void;
-  /** Use a View with space-evenly instead of a horizontal ScrollView. */
+  /** Use a View with equal-width tabs instead of a horizontal ScrollView. */
   evenly?: boolean;
 }
 
@@ -19,17 +20,25 @@ export function TableTab<T extends string>({
   const items = tabs.map((tab) => {
     const isActive = activeTab === tab;
     return (
-      <TouchableOpacity
+      <Pressable
         key={tab}
         onPress={() => onChange(tab)}
-        style={[styles.tab, isActive && styles.tabActive]}
+        accessibilityRole="tab"
+        accessibilityState={{ selected: isActive }}
+        style={[
+          styles.tab,
+          evenly ? styles.tabEven : null,
+          isActive ? styles.tabActive : null,
+        ]}
       >
         <ThemedText
-          style={[styles.tabText, !isActive && styles.tabTextInactive]}
+          type="label"
+          numberOfLines={1}
+          style={isActive ? styles.tabTextActive : null}
         >
           {tab}
         </ThemedText>
-      </TouchableOpacity>
+      </Pressable>
     );
   });
 
@@ -41,6 +50,7 @@ export function TableTab<T extends string>({
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      style={styles.scroller}
       contentContainerStyle={styles.tabBar}
     >
       {items}
@@ -49,32 +59,33 @@ export function TableTab<T extends string>({
 }
 
 const styles = StyleSheet.create({
+  scroller: {
+    flexGrow: 0,
+    flexShrink: 0,
+  },
   tabBar: {
-    paddingHorizontal: 8,
-    paddingTop: 0,
-    paddingBottom: 0,
-    gap: 8,
-    alignItems: "center",
+    flexDirection: "row",
+    padding: 2,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.surface,
   },
   tabBarEven: {
-    flexDirection: "row",
-    justifyContent: "space-evenly",
     width: "100%",
   },
   tab: {
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: "transparent",
+    minHeight: 36,
+    paddingHorizontal: Spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  tabEven: {
+    flex: 1,
   },
   tabActive: {
-    borderBottomColor: "#1DB954",
+    backgroundColor: Palette.acid,
   },
-  tabText: {
-    fontSize: 13,
-    fontWeight: "600",
-  },
-  tabTextInactive: {
-    color: "#888",
+  tabTextActive: {
+    color: Palette.obsidian,
   },
 });

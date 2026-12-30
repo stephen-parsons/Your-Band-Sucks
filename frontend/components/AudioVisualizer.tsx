@@ -1,3 +1,4 @@
+import { Palette } from "@/constants/theme";
 import { Canvas, Path, Skia } from "@shopify/react-native-skia";
 import React, { useEffect } from "react";
 import { StyleSheet } from "react-native";
@@ -36,7 +37,7 @@ export default function SkiaVisualizer({
     const analyser = AudioProvider.analyzer;
     if (!analyser) return;
 
-    const { height, width } = size.value;
+    const { height, width } = size.get();
 
     analyser.getByteTimeDomainData(timeData);
     analyser.getByteFrequencyData(freqData);
@@ -47,13 +48,13 @@ export default function SkiaVisualizer({
 
     for (let i = 0; i < FFT_SIZE; i++) {
       const x = i * slice;
-      const y = (timeData[i] / 255) * height * 0.8;
+      const y = (timeData[i] / 255) * height;
 
       if (i === 0) wavePath.moveTo(x, y);
       else wavePath.lineTo(x, y);
     }
 
-    waveformPath.value = wavePath;
+    waveformPath.set(wavePath);
 
     // // -------- Spectrum --------
     // const specPath = Skia.Path.Make();
@@ -78,7 +79,12 @@ export default function SkiaVisualizer({
 
   return (
     <Canvas style={styles.container} onSize={size}>
-      <Path path={waveformPath} color="lime" style="stroke" strokeWidth={5} />
+      <Path
+        path={waveformPath}
+        color={Palette.acid}
+        style="stroke"
+        strokeWidth={2}
+      />
       {/* <Path path={spectrumPath} color="cyan" /> */}
     </Canvas>
   );

@@ -3,20 +3,12 @@ import { signUp } from "aws-amplify/auth";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import {
-  Modal,
-  Pressable,
-  PressableProps,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-  ViewProps,
-} from "react-native";
-import Animated, { BounceInDown } from "react-native-reanimated";
+import { Pressable, PressableProps, View, ViewProps } from "react-native";
 import AnimatedTextInput from "../AnimatedTextInput";
 import { useLoadingContext } from "../PageLoader";
 import { ThemedText } from "../themed-text";
-import { Header } from "../ui/Header";
+import { Button, ButtonText } from "../ui/Button";
+import { AuthError, AuthShell, authStyles } from "./AuthShell";
 import ConfirmSignUp from "./ConfirmSignUp";
 
 export default function SignUp() {
@@ -72,95 +64,80 @@ export default function SignUp() {
   }
 
   return (
-    <Modal visible={isModalVisible} animationType="fade" transparent={true}>
-      <View style={styles.modalOverlay}>
-        <Animated.View entering={BounceInDown} style={styles.modalContent}>
-          <Header text="Nice to meet you!" />
-
-          <View>
-            {fields.map(({ name, rules }) => (
-              <Controller
-                control={control}
-                name={name}
-                rules={rules}
-                key={name}
-                render={({ field: { value, onChange } }) => {
-                  const passwordProps = {
-                    autoCorrect: false, // Recommended to disable autocorrect for passwords
-                    textContentType: "password", // Helps with autofill/keychain integration (iOS)
-                    autoComplete: "current-password", // Helps with autofill (Android & cross-platform)
-                  };
-                  const isPassword =
-                    name === "password" || name === "confirm password";
-                  return (
-                    <AnimatedTextInput
-                      error={errors[name]?.message}
-                      onChangeText={onChange}
-                      key={name}
-                      value={value}
-                      label={name}
-                      isPassword={isPassword}
-                      {...(isPassword && (passwordProps as any))}
-                    />
-                  );
-                }}
-              ></Controller>
-            ))}
-          </View>
-
-          <TouchableOpacity
-            disabled={!isValid}
-            onPress={async () => {
-              try {
-                const { email, password, username, name } = getValues();
-                setIsLoading(true);
-                setModalVisible(false);
-                const response = await signUp({
-                  username,
-                  password,
-                  options: {
-                    autoSignIn: true,
-                    userAttributes: { email, name },
-                  },
-                });
-                if (response.isSignUpComplete == true) router.push("/profile");
-                else if (response.nextStep.signUpStep === "CONFIRM_SIGN_UP") {
-                  console.log("Confirm sign up");
-                  setIsLoading(false);
-                  setShowConfirmation(true);
-                }
-              } catch (e: any) {
-                setError(e.message);
-                setModalVisible(true);
-                setIsLoading(false);
-              }
+    <AuthShell visible={isModalVisible} title="Nice to meet you!">
+      <View style={authStyles.fields}>
+        {fields.map(({ name, rules }) => (
+          <Controller
+            control={control}
+            name={name}
+            rules={rules}
+            key={name}
+            render={({ field: { value, onChange } }) => {
+              const passwordProps = {
+                autoCorrect: false, // Recommended to disable autocorrect for passwords
+                textContentType: "password", // Helps with autofill/keychain integration (iOS)
+                autoComplete: "current-password", // Helps with autofill (Android & cross-platform)
+              };
+              const isPassword =
+                name === "password" || name === "confirm password";
+              return (
+                <AnimatedTextInput
+                  error={errors[name]?.message}
+                  onChangeText={onChange}
+                  key={name}
+                  value={value}
+                  label={name}
+                  isPassword={isPassword}
+                  {...(isPassword && (passwordProps as any))}
+                />
+              );
             }}
-            style={styles.button}
-          >
-            <ThemedText>Let's go!</ThemedText>
-          </TouchableOpacity>
-
-          {error && (
-            <ThemedText
-              style={{ color: "rgb(208 70 70)", fontStyle: "italic" }}
-            >
-              Uh oh! Try again. {error}
-            </ThemedText>
-          )}
-
-          <LinksContainer
-            style={{ flexDirection: "row", justifyContent: "space-between" }}
-          >
-            <LinkButton onPress={toSignIn}>
-              <ThemedText>Back to sign in</ThemedText>
-            </LinkButton>
-            <LinkButton onPress={toForgotPassword}>
-              <ThemedText>I forgot my Password</ThemedText>
-            </LinkButton>
-          </LinksContainer>
-        </Animated.View>
+          ></Controller>
+        ))}
       </View>
-    </Modal>
+
+      <Button
+        disabled={!isValid}
+        onPress={async () => {
+          try {
+            const { email, password, username, name } = getValues();
+            setIsLoading(true);
+            setModalVisible(false);
+            const response = await signUp({
+              username,
+              password,
+              options: {
+                autoSignIn: true,
+                userAttributes: { email, name },
+              },
+            });
+            if (response.isSignUpComplete == true) router.push("/profile");
+            else if (response.nextStep.signUpStep === "CONFIRM_SIGN_UP") {
+              console.log("Confirm sign up");
+              setIsLoading(false);
+              setShowConfirmation(true);
+            }
+          } catch (e: any) {
+            setError(e.message);
+            setModalVisible(true);
+            setIsLoading(false);
+          }
+        }}
+      >
+        <ButtonText>Let&apos;s go!</ButtonText>
+      </Button>
+
+      {error ? <AuthError>Uh oh! Try again. {error}</AuthError> : null}
+
+      <LinksContainer style={authStyles.links}>
+        <LinkButton onPress={toSignIn}>
+          <ThemedText type="label">Back to sign in</ThemedText>
+        </LinkButton>
+        <LinkButton onPress={toForgotPassword}>
+          <ThemedText type="label">I forgot my Password</ThemedText>
+        </LinkButton>
+      </LinksContainer>
+    </AuthShell>
   );
 }
 
@@ -173,52 +150,5 @@ export function LinksContainer({ children, style, ...props }: ViewProps) {
 }
 
 export function LinkButton(props: PressableProps) {
-  return <Pressable {...props} />;
+  return <Pressable accessibilityRole="link" hitSlop={10} {...props} />;
 }
-
-const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  modalContent: {
-    opacity: 0.92,
-    width: "100%",
-    borderWidth: 2,
-    borderColor: "antiquewhite",
-    backgroundColor: "black",
-    borderRadius: 20,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  modalHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-  input: {
-    padding: 8,
-    marginTop: 5,
-    borderRadius: 25,
-  },
-  button: {
-    marginTop: 10,
-    backgroundColor: "#1DB954",
-    paddingVertical: 10,
-    borderRadius: 25,
-    alignItems: "center",
-    marginBottom: 12,
-  },
-});

@@ -15,6 +15,7 @@ import { StepPickFile } from "@/components/upload/StepPickFile";
 import { StepTags } from "@/components/upload/StepTags";
 import { UploadResultModal } from "@/components/upload/UploadResultModal";
 import { UploadStepShell } from "@/components/upload/UploadStepShell";
+import { Palette, Spacing } from "@/constants/theme";
 import useTags from "@/hooks/use-tags";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { uploadToS3 } from "@/service/posts";
@@ -304,7 +305,7 @@ export default S3UploadForm;
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: 20,
-    backgroundColor: "#000",
+    paddingHorizontal: Spacing.lg,
+    backgroundColor: Palette.obsidian,
   },
 });

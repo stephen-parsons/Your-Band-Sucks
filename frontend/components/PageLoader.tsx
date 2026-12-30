@@ -1,3 +1,4 @@
+import { Palette } from "@/constants/theme";
 import { BlurView } from "expo-blur";
 import {
   createContext,
@@ -48,7 +49,7 @@ export const useLoadingContext = (): ILoadingContext => {
 const styles = StyleSheet.create({
   container: {
     padding: 20,
-    backgroundColor: "#000",
+    backgroundColor: Palette.obsidian,
     position: "absolute",
     width: "100%",
     zIndex: 100,

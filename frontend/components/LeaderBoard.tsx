@@ -1,10 +1,11 @@
+import { reveal } from "@/constants/motion";
+import { FontSize, Motion, Palette, Spacing, Tints } from "@/constants/theme";
 import { Post, Posts } from "@/service/posts";
-import React, { useEffect, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import React, { memo, useEffect, useMemo, useRef, useState } from "react";
+import { FlatList, ListRenderItem, StyleSheet, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
 import S3Image from "./S3Image";
@@ -12,11 +13,6 @@ import { ThemedText } from "./themed-text";
 import { AnimatedCount } from "./ui/AnimtedCount";
 import { Header } from "./ui/Header";
 import { TableTab } from "./ui/TableTab";
-
-type TableProps = {
-  title: string;
-  data: Posts;
-};
 
 type LeaderboardProps = {
   mostLiked: Posts;
@@ -26,64 +22,64 @@ type LeaderboardProps = {
 const LEADERBOARD_VIEWS = ["Most Liked", "Least Liked"] as const;
 type LeaderboardView = (typeof LEADERBOARD_VIEWS)[number];
 
-const medal = (rank: number) => {
-  if (rank === 1) return "🥇";
-  if (rank === 2) return "🥈";
-  if (rank === 3) return "🥉";
-  return rank.toString();
-};
+const MAX_ROWS = 10;
+const PODIUM_ENTRANCES = [reveal(0), reveal(1), reveal(2)];
+
+const formatRank = (rank: number): string => String(rank).padStart(2, "0");
 
 /* ---------------- PODIUM BLOCK ---------------- */
 
-const PodiumBlock = ({
-  item,
-  rank,
-  height,
-}: {
+interface PodiumBlockProps {
   item: Post;
-  rank: number;
+  rank: 1 | 2 | 3;
   height: number;
-}) => {
-  const translateY = useSharedValue(50);
-  const opacity = useSharedValue(0);
-  const heightAnimation = useSharedValue(0);
+}
 
-  useEffect(() => {
-    translateY.value = withSpring(0);
-    opacity.value = withTiming(1);
-    heightAnimation.value = withSpring(height);
-  }, []);
-
-  const style = useAnimatedStyle(() => ({
-    transform: [{ translateY: translateY.value }],
-    height: heightAnimation.value,
-    opacity: opacity.value,
-  }));
-
+const PodiumBlock = ({ item, rank, height }: PodiumBlockProps) => {
+  const isFirst = rank === 1;
   return (
-    <Animated.View style={[styles.podiumBlock, style]}>
-      <View style={styles.avatarContainer}>
-        {item.user.avatar ? (
-          <S3Image source={item.user.avatar} style={styles.avatar} />
-        ) : (
-          <View style={styles.avatarFallback}>
-            <ThemedText style={styles.avatarLetter}>
-              {item.user.name[0].toUpperCase()}
-            </ThemedText>
-          </View>
-        )}
-      </View>
+    <Animated.View
+      entering={PODIUM_ENTRANCES[rank - 1]}
+      style={styles.podiumColumn}
+    >
+      {item.user.avatar ? (
+        <S3Image source={item.user.avatar} style={styles.avatar} />
+      ) : (
+        <View style={styles.avatarFallback}>
+          <ThemedText type="mono" weight="bold" style={styles.accent}>
+            {(item.user.name.trim()[0] ?? "?").toUpperCase()}
+          </ThemedText>
+        </View>
+      )}
 
-      <ThemedText
-        adjustsFontSizeToFit
-        numberOfLines={1}
-        style={styles.podiumUser}
+      <View
+        style={[
+          styles.podiumBlock,
+          isFirst ? styles.podiumBlockFirst : null,
+          { minHeight: height },
+        ]}
       >
-        {item.user.name.split(" ")[0]}
-      </ThemedText>
-
-      <AnimatedCount value={item.likeCount} />
-      <ThemedText style={styles.podiumMedal}>{medal(rank)}</ThemedText>
+        <ThemedText
+          type="label"
+          weight="bold"
+          style={isFirst ? styles.accent : null}
+        >
+          #{formatRank(rank)}
+        </ThemedText>
+        <View style={styles.podiumText}>
+          <ThemedText
+            type="defaultSemiBold"
+            numberOfLines={1}
+            style={styles.podiumUser}
+          >
+            {item.user.name.split(" ")[0]}
+          </ThemedText>
+          <ThemedText type="mono" numberOfLines={1} style={styles.podiumSong}>
+            {item.title}
+          </ThemedText>
+        </View>
+        <AnimatedCount value={item.likeCount} style={styles.podiumCount} />
+      </View>
     </Animated.View>
   );
 };
@@ -99,43 +95,88 @@ const Podium = ({ data }: { data: Posts }) => {
 
   return (
     <View style={styles.podiumContainer}>
-      {second && <PodiumBlock item={second} rank={2} height={90} />}
+      {second ? (
+        <PodiumBlock item={second} rank={2} height={124} />
+      ) : (
+        <View style={styles.podiumColumn} />
+      )}
 
-      <PodiumBlock item={first} rank={1} height={130} />
+      <PodiumBlock item={first} rank={1} height={148} />
 
-      {third && <PodiumBlock item={third} rank={3} height={70} />}
+      {third ? (
+        <PodiumBlock item={third} rank={3} height={108} />
+      ) : (
+        <View style={styles.podiumColumn} />
+      )}
     </View>
   );
 };
 
-/* ---------------- TABLE ---------------- */
-const Table: React.FC<TableProps> = ({ title, data }) => {
-  const rows = data.slice(0, 10);
+/* ---------------- ROW ---------------- */
+
+interface LeaderboardRowProps {
+  rank: number;
+  name: string;
+  title: string;
+  likeCount: number;
+}
+
+const LeaderboardRow = memo(function LeaderboardRow({
+  rank,
+  name,
+  title,
+  likeCount,
+}: LeaderboardRowProps) {
+  const flash = useSharedValue(0);
+  const previousCount = useRef(likeCount);
+
+  useEffect(() => {
+    if (previousCount.current === likeCount) return;
+    previousCount.current = likeCount;
+    flash.set(1);
+    flash.set(withTiming(0, { duration: Motion.flash }));
+  }, [likeCount, flash]);
+
+  const flashStyle = useAnimatedStyle(() => ({ opacity: flash.get() }));
 
   return (
-    <View style={styles.tableContainer}>
-      <ThemedText style={styles.tableTitle}>{title}</ThemedText>
-
-      <Podium data={rows} />
-
-      <View style={styles.table}>
-        {/* TODO: open fullscreen AudioPost modal on row press (same pattern as Profile tables) */}
-        {rows.map((item, index) => {
-          const rank = index + 1;
-
-          return (
-            <View key={item.id ?? index} style={styles.row}>
-              <ThemedText style={styles.rankCell}>{medal(rank)}</ThemedText>
-              <ThemedText style={styles.cell}>{item.user.name}</ThemedText>
-              <ThemedText style={styles.cell}>{item.title}</ThemedText>
-              <AnimatedCount value={item.likeCount} />
-            </View>
-          );
-        })}
+    <View style={styles.row}>
+      <Animated.View pointerEvents="none" style={[styles.flash, flashStyle]} />
+      <ThemedText
+        type="mono"
+        weight="bold"
+        style={[
+          styles.rankCell,
+          rank === 1 ? styles.accent : rank > 3 ? styles.rankMuted : null,
+        ]}
+      >
+        {formatRank(rank)}
+      </ThemedText>
+      <View style={styles.cell}>
+        <ThemedText weight="medium" numberOfLines={1}>
+          {name}
+        </ThemedText>
+        <ThemedText type="muted" numberOfLines={1} style={styles.cellTitle}>
+          {title}
+        </ThemedText>
       </View>
+      <AnimatedCount value={likeCount} />
     </View>
   );
-};
+});
+
+// TODO: open fullscreen AudioPost modal on row press (same pattern as Profile tables)
+const renderRow: ListRenderItem<Post> = ({ item, index }) => (
+  <LeaderboardRow
+    rank={index + 1}
+    name={item.user.name}
+    title={item.title}
+    likeCount={item.likeCount}
+  />
+);
+
+const keyExtractor = (item: Post, index: number): string =>
+  String(item.id ?? index);
 
 export const Leaderboard: React.FC<LeaderboardProps> = ({
   mostLiked = [],
@@ -144,139 +185,135 @@ export const Leaderboard: React.FC<LeaderboardProps> = ({
   const [activeView, setActiveView] = useState<LeaderboardView>("Most Liked");
 
   const isMostLiked = activeView === "Most Liked";
+  const rows = useMemo(
+    () => (isMostLiked ? mostLiked : leastLiked).slice(0, MAX_ROWS),
+    [isMostLiked, mostLiked, leastLiked],
+  );
 
   return (
-    <ScrollView>
-      <Header text="Climb the ladder" />
+    <FlatList
+      data={rows}
+      keyExtractor={keyExtractor}
+      renderItem={renderRow}
+      contentContainerStyle={styles.list}
+      showsVerticalScrollIndicator={false}
+      ListHeaderComponent={
+        <View style={styles.listHeader}>
+          <Header text="Climb the ladder" />
 
-      <TableTab
-        tabs={LEADERBOARD_VIEWS}
-        activeTab={activeView}
-        onChange={setActiveView}
-        evenly
-      />
+          <TableTab
+            tabs={LEADERBOARD_VIEWS}
+            activeTab={activeView}
+            onChange={setActiveView}
+            evenly
+          />
 
-      {isMostLiked ? (
-        <Table
-          title="The most popular songs on the internet!"
-          data={mostLiked}
-        />
-      ) : (
-        <Table title="The worst songs we've ever heard...." data={leastLiked} />
-      )}
-    </ScrollView>
+          <ThemedText type="muted">
+            {isMostLiked
+              ? "The most popular songs on the internet!"
+              : "The worst songs we've ever heard...."}
+          </ThemedText>
+
+          <Podium key={activeView} data={rows} />
+        </View>
+      }
+    />
   );
 };
 
 const styles = StyleSheet.create({
+  list: {
+    paddingBottom: Spacing.xxl,
+  },
+  listHeader: {
+    gap: Spacing.lg,
+    paddingBottom: Spacing.xl,
+  },
+  accent: {
+    color: Palette.acid,
+  },
+
   /* PODIUM */
-
   podiumContainer: {
-    //prevent podium blocks from overflowing
-    minHeight: 155,
     flexDirection: "row",
-    justifyContent: "center",
     alignItems: "flex-end",
-    gap: 12,
-    marginBottom: 20,
+    gap: Spacing.sm,
   },
-
-  podiumBlock: {
-    width: 110,
-    borderRadius: 12,
-    backgroundColor: "#1a1a1a",
+  podiumColumn: {
+    flex: 1,
     alignItems: "center",
-    justifyContent: "flex-end",
-    paddingBottom: 10,
+    gap: Spacing.md,
   },
-
-  podiumMedal: {
-    position: "absolute",
-    bottom: -12,
-    fontSize: 24,
+  podiumBlock: {
+    width: "100%",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: Spacing.xs,
+    padding: Spacing.sm,
+    backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
   },
-
+  podiumBlockFirst: {
+    backgroundColor: Palette.elevated,
+    borderColor: Tints.acidBorder,
+  },
+  podiumText: {
+    width: "100%",
+    alignItems: "center",
+  },
   podiumUser: {
+    fontSize: FontSize.sm,
+    lineHeight: 18,
+  },
+  podiumSong: {
+    fontSize: FontSize.xs,
+    lineHeight: 16,
+    color: Palette.muted,
+  },
+  podiumCount: {
     textAlign: "center",
-    fontWeight: "bold",
-    marginTop: 4,
   },
-
-  /* AVATAR */
-
-  avatarContainer: {
-    position: "absolute",
-    top: -25,
-  },
-
   avatar: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
+    width: 48,
+    height: 48,
   },
-
   avatarFallback: {
-    width: 50,
-    height: 50,
-    borderRadius: 25,
-    backgroundColor: "#4f7cff",
+    width: 48,
+    height: 48,
     justifyContent: "center",
     alignItems: "center",
-  },
-
-  avatarLetter: {
-    color: "#fff",
-    fontWeight: "bold",
-    fontSize: 18,
+    backgroundColor: Palette.elevated,
+    borderWidth: 1,
+    borderColor: Tints.boneFaint,
   },
 
   /* TABLE */
-
-  tableContainer: {
-    marginBottom: 32,
-  },
-
-  tableTitle: {
-    fontSize: 12,
-    fontWeight: "bold",
-    marginBottom: 10,
-  },
-
-  table: {
-    borderRadius: 6,
-    overflow: "hidden",
-  },
-
   row: {
     flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    padding: Spacing.md,
+    backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    marginTop: -1,
   },
-
-  headerRow: {
-    backgroundColor: "#1DB954",
+  flash: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: Tints.acidFlash,
   },
-
-  header: {
-    color: "black",
-    fontWeight: "bold",
-  },
-
   rankCell: {
-    width: 40,
-    padding: 8,
-    textAlign: "center",
-    fontWeight: "bold",
+    width: 28,
   },
-
+  rankMuted: {
+    color: Palette.muted,
+  },
   cell: {
-    flex: 2,
-    padding: 8,
-    fontSize: 12,
+    flex: 1,
   },
-
-  countCell: {
-    width: 60,
-    padding: 8,
-    textAlign: "right",
-    fontSize: 12,
+  cellTitle: {
+    fontSize: FontSize.sm,
+    lineHeight: 18,
   },
 });

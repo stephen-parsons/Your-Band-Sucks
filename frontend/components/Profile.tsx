@@ -1,12 +1,14 @@
 import { AnimatedCount } from "@/components/ui/AnimtedCount";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { Loader } from "@/components/ui/Loader";
+import { modalStyles, surfaceStyle } from "@/components/ui/Surface";
+import { reveal } from "@/constants/motion";
+import { FontSize, Palette, Spacing, Tints } from "@/constants/theme";
 import { Post, Posts, Tag as TagType } from "@/service/posts";
 import { uploadToS3, UserProfile, UserService } from "@/service/user";
 import { assertSafeFilename, UnsafeFilenameError } from "@/util/filename";
-import {
-  FontAwesome,
-  Ionicons,
-  MaterialCommunityIcons,
-} from "@expo/vector-icons";
+import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import React, {
   ReactNode,
@@ -16,22 +18,16 @@ import React, {
   useState,
 } from "react";
 import {
-  ActivityIndicator,
   Alert,
-  Image,
   Modal,
   Platform,
   Pressable,
   StyleSheet,
-  TouchableOpacity,
   Vibration,
   View,
 } from "react-native";
 import Animated, {
   cancelAnimation,
-  FadeInDown,
-  FadeInRight,
-  interpolateColor,
   LinearTransition,
   useAnimatedStyle,
   useSharedValue,
@@ -48,6 +44,9 @@ import { ThemedText } from "./themed-text";
 import { Header } from "./ui/Header";
 import { TableTab } from "./ui/TableTab";
 import Tag from "./ui/Tag";
+
+const HEADER_ENTERING = reveal(0);
+const INFO_ENTERING = reveal(1);
 
 //in megabytes
 const MAX_FILE_SIZE = 15;
@@ -225,26 +224,26 @@ const AccountProfile = ({
         return {
           header: "Songs you liked:",
           icon: "heart" as const,
-          iconColor: "red",
+          iconColor: Palette.acid,
         };
       case "Most Popular":
         return {
           header: "Your most popular:",
           icon: "fire" as const,
-          iconColor: "orange",
+          iconColor: Palette.acid,
         };
       case "Favorite Tags":
         return {
           header: "We hear you like these tags:",
           icon: "pound" as const,
-          iconColor: "grey",
+          iconColor: Palette.acid,
         };
       case "Recently uploaded":
       default:
         return {
           header: "Some cool stuff you just shared:",
           icon: "heart" as const,
-          iconColor: "red",
+          iconColor: Palette.acid,
         };
     }
   }, [activeView]);
@@ -282,39 +281,39 @@ const AccountProfile = ({
     <SafeAreaView style={styles.container}>
       <Header text={"Looking good!"} signOut />
       {/* Profile Header */}
-      <Animated.View
-        entering={FadeInDown.duration(800).springify()}
-        style={styles.header}
-      >
-        <View style={styles.avatarColumn}>
-          <View style={styles.imageContainer}>
-            {avatarKey ? (
-              <S3Image source={avatarKey} style={styles.avatar} />
-            ) : (
-              <Ionicons name="person-circle-outline" color="#999" size={90} />
-            )}
-            <TouchableOpacity
-              activeOpacity={0.7}
-              onPress={() => setModalVisible(true)}
-            >
-              <FontAwesome
-                style={styles.editIcon}
-                name="pencil-square-o"
-                size={20}
-                color="black"
-              />
-            </TouchableOpacity>
-          </View>
+      <Animated.View entering={HEADER_ENTERING} style={styles.header}>
+        <View>
+          {avatarKey ? (
+            <S3Image source={avatarKey} style={styles.avatar} />
+          ) : (
+            <View style={[styles.avatar, styles.avatarFallback]}>
+              <Ionicons name="person-outline" color={Palette.muted} size={36} />
+            </View>
+          )}
+          <Pressable
+            style={styles.editButton}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Edit avatar"
+            onPress={() => setModalVisible(true)}
+          >
+            <MaterialCommunityIcons
+              name="pencil"
+              size={11}
+              color={Palette.obsidian}
+            />
+          </Pressable>
         </View>
 
-        <Animated.View
-          entering={FadeInRight.delay(300).duration(600)}
-          style={styles.infoColumn}
-        >
-          <ThemedText style={styles.usernameText}>
+        <Animated.View entering={INFO_ENTERING} style={styles.infoColumn}>
+          <ThemedText
+            type="subtitle"
+            numberOfLines={2}
+            style={styles.usernameText}
+          >
             {username || "New User"}
           </ThemedText>
-          <ThemedText style={styles.emailText}>
+          <ThemedText type="mono" numberOfLines={2} style={styles.emailText}>
             {email || "No email provided"}
           </ThemedText>
         </Animated.View>
@@ -326,20 +325,19 @@ const AccountProfile = ({
         onChange={setActiveView}
       />
 
-      <View style={styles.row}>
-        <ThemedText style={styles.uploadsHeader}>{viewMeta.header}</ThemedText>
+      <View style={styles.sectionHeader}>
+        <ThemedText type="label" style={styles.uploadsHeader}>
+          {viewMeta.header}
+        </ThemedText>
         <MaterialCommunityIcons
-          style={styles.uploadsHeaderIcon}
           name={viewMeta.icon}
-          size={20}
+          size={16}
           color={viewMeta.iconColor}
         />
       </View>
 
       {isTableLoading ? (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color="#1DB954" />
-        </View>
+        <Loader style={styles.loader} />
       ) : activeView === "Favorite Tags" ? (
         <Animated.FlatList
           data={tags ?? []}
@@ -347,7 +345,7 @@ const AccountProfile = ({
             <ListItem
               index={index}
               item={
-                <View style={[styles.cell, { padding: 0 }]}>
+                <View style={styles.cell}>
                   <Tag
                     tag={item.description}
                     idx={index}
@@ -364,7 +362,9 @@ const AccountProfile = ({
           contentContainerStyle={styles.listPadding}
           itemLayoutAnimation={LinearTransition.springify()}
           ListEmptyComponent={
-            <ThemedText style={styles.emptyText}>No items found.</ThemedText>
+            <View style={styles.empty}>
+              <ThemedText type="label">No items found.</ThemedText>
+            </View>
           }
         />
       ) : (
@@ -373,7 +373,11 @@ const AccountProfile = ({
           renderItem={({ index, item }: { index: number; item: Post }) => (
             <ListItem
               index={index}
-              item={<ThemedText style={styles.cell}>{item.title}</ThemedText>}
+              item={
+                <ThemedText weight="medium" style={styles.cell}>
+                  {item.title}
+                </ThemedText>
+              }
               count={item.likeCount}
               highlighted={
                 highlightSongId !== undefined && item.id === highlightSongId
@@ -388,7 +392,9 @@ const AccountProfile = ({
           contentContainerStyle={styles.listPadding}
           itemLayoutAnimation={LinearTransition.springify()}
           ListEmptyComponent={
-            <ThemedText style={styles.emptyText}>No items found.</ThemedText>
+            <View style={styles.empty}>
+              <ThemedText type="label">No items found.</ThemedText>
+            </View>
           }
         />
       )}
@@ -402,23 +408,27 @@ const AccountProfile = ({
       >
         <SafeAreaView
           edges={{ top: "additive", bottom: "additive" }}
-          style={{ padding: 20, ...styles.audioModalContainer }}
+          style={styles.audioModalContainer}
         >
           <View style={styles.audioModalHeader}>
             <ThemedText style={styles.audioModalTitle} numberOfLines={1}>
               {""}
             </ThemedText>
-            <TouchableOpacity
+            <Pressable
               onPress={closeAudioPost}
               hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
               accessibilityRole="button"
               accessibilityLabel="Dismiss audio post"
             >
-              <MaterialCommunityIcons name="close" color="#EEE" size={28} />
-            </TouchableOpacity>
+              <MaterialCommunityIcons
+                name="close"
+                color={Palette.bone}
+                size={24}
+              />
+            </Pressable>
           </View>
           {selectedPost ? (
-            <View style={{ flex: 1 }}>
+            <View style={styles.audioModalBody}>
               <AudioPost {...selectedPost} likeDisabled />
             </View>
           ) : null}
@@ -432,46 +442,47 @@ const AccountProfile = ({
         transparent={true}
         onRequestClose={() => setModalVisible(false)}
       >
-        <View style={styles.modalOverlay}>
-          <Animated.View style={styles.modalContent}>
-            <View style={styles.modalHeader}>
-              <ThemedText style={styles.modalTitle}>
+        <View style={modalStyles.overlay}>
+          <Animated.View entering={HEADER_ENTERING} style={modalStyles.card}>
+            <View style={modalStyles.header}>
+              <ThemedText type="subtitle" style={modalStyles.title}>
                 Express yourself
               </ThemedText>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
-                <MaterialCommunityIcons name="close" color="#333" size={24} />
-              </TouchableOpacity>
+              <Pressable
+                onPress={() => setModalVisible(false)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
+                <MaterialCommunityIcons
+                  name="close"
+                  color={Palette.muted}
+                  size={22}
+                />
+              </Pressable>
             </View>
 
-            {file && (
+            {file ? (
               <Image
                 style={styles.previewImage}
                 source={{ uri: file.uri }}
-              ></Image>
-            )}
+                contentFit="cover"
+              />
+            ) : null}
 
-            <View style={styles.formPlaceholder}>
-              <TouchableOpacity
-                onPress={pickFile}
-                style={[styles.uploadButton, styles.paddedButton]}
-              >
-                <ThemedText style={styles.uploadButtonText}>
-                  {!file ? "Select image" : "Choose new image"}
-                </ThemedText>
-              </TouchableOpacity>
-            </View>
+            <Button variant={file ? "secondary" : "primary"} onPress={pickFile}>
+              <ButtonText>
+                {!file ? "Select image" : "Choose new image"}
+              </ButtonText>
+            </Button>
 
-            {file && (
-              <TouchableOpacity
-                style={styles.uploadButton}
-                onPress={uploadImageFile}
-                disabled={uploading}
-              >
-                <ThemedText style={styles.uploadButtonText}>
+            {file ? (
+              <Button onPress={uploadImageFile} disabled={uploading}>
+                <ButtonText>
                   {uploading ? "Uploading to the world..." : "Send it!"}
-                </ThemedText>
-              </TouchableOpacity>
-            )}
+                </ButtonText>
+              </Button>
+            ) : null}
           </Animated.View>
         </View>
       </Modal>
@@ -499,22 +510,24 @@ function ListItem({
 
   useEffect(() => {
     if (!highlighted) {
-      highlight.value = withTiming(0, { duration: 200 });
+      highlight.set(withTiming(0, { duration: 200 }));
       return;
     }
 
-    highlight.value = withRepeat(
-      withSequence(
-        withTiming(1, { duration: 450 }),
-        withTiming(0.35, { duration: 450 }),
+    highlight.set(
+      withRepeat(
+        withSequence(
+          withTiming(1, { duration: 450 }),
+          withTiming(0.35, { duration: 450 }),
+        ),
+        4,
+        false,
       ),
-      4,
-      false,
     );
 
     const timeout = setTimeout(() => {
       cancelAnimation(highlight);
-      highlight.value = withTiming(0, { duration: 400 });
+      highlight.set(withTiming(0, { duration: 400 }));
       onHighlightComplete?.();
     }, 2800);
 
@@ -525,26 +538,19 @@ function ListItem({
   }, [highlighted, highlight, onHighlightComplete]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: scale.value }],
-    opacity: 0.7 + scale.value * 0.3,
-    backgroundColor: interpolateColor(
-      highlight.value,
-      [0, 1],
-      ["rgba(29,185,84,0)", "rgba(29,185,84,0.28)"],
-    ),
-    borderColor: interpolateColor(
-      highlight.value,
-      [0, 1],
-      ["rgba(29,185,84,0)", "rgba(29,185,84,0.85)"],
-    ),
-    borderWidth: highlight.value > 0.05 ? 1 : 0,
-    borderRadius: 10,
+    transform: [{ scale: scale.get() }],
+  }));
+
+  const highlightStyle = useAnimatedStyle(() => ({
+    opacity: highlight.get(),
   }));
 
   const content = (
-    <Animated.View
-      style={[styles.row, onPress || highlighted ? animatedStyle : null]}
-    >
+    <Animated.View style={[styles.row, animatedStyle]}>
+      <Animated.View
+        pointerEvents="none"
+        style={[styles.highlight, highlightStyle]}
+      />
       {item}
       <AnimatedCount value={count || 0} />
     </Animated.View>
@@ -559,12 +565,12 @@ function ListItem({
       key={index}
       onPress={onPress}
       onPressIn={() => {
-        scale.value = withSpring(0.97, { damping: 18, stiffness: 320 });
+        scale.set(withSpring(0.97, { damping: 18, stiffness: 320 }));
       }}
       onPressOut={() => {
-        scale.value = withSpring(1, { damping: 14, stiffness: 220 });
+        scale.set(withSpring(1, { damping: 14, stiffness: 220 }));
       }}
-      android_ripple={{ color: "rgba(255,255,255,0.08)" }}
+      android_ripple={{ color: Tints.acidFaint }}
     >
       {content}
     </Pressable>
@@ -573,164 +579,116 @@ function ListItem({
 
 const styles = StyleSheet.create({
   container: {
-    backgroundColor: "black",
+    backgroundColor: Palette.obsidian,
   },
   header: {
+    ...surfaceStyle,
     flexDirection: "row",
-    padding: 24,
-    backgroundColor: "black",
     alignItems: "center",
-    marginBottom: 8,
-  },
-  avatarColumn: {
-    marginRight: 20,
+    gap: Spacing.lg,
+    marginVertical: Spacing.lg,
   },
   avatar: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "#EEE",
+    width: 80,
+    height: 80,
   },
-  placeholder: {
-    width: 90,
-    height: 90,
-    borderRadius: 45,
-    backgroundColor: "#F0F0F0",
+  avatarFallback: {
     justifyContent: "center",
     alignItems: "center",
-    borderWidth: 2,
-    borderColor: "#E0E0E0",
-    borderStyle: "dashed",
+    backgroundColor: Palette.elevated,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+  },
+  editButton: {
+    position: "absolute",
+    right: -4,
+    bottom: -4,
+    width: 20,
+    height: 20,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: Palette.acid,
   },
   infoColumn: {
     flex: 1,
     justifyContent: "center",
+    gap: Spacing.xs,
   },
   usernameText: {
-    fontSize: 22,
-    fontWeight: "700",
+    textTransform: "uppercase",
   },
   emailText: {
-    fontSize: 15,
-    color: "#666",
-    marginTop: 4,
+    color: Palette.muted,
+    fontSize: FontSize.xs,
   },
-  listPadding: {
-    paddingBottom: 40,
-  },
-  emptyText: {
-    textAlign: "center",
-    marginTop: 40,
-    color: "#AAA",
-  },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  modalContent: {
-    opacity: 0.92,
-    width: "100%",
-    borderWidth: 2,
-    borderColor: "antiquewhite",
-    backgroundColor: "black",
-    borderRadius: 20,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  modalHeader: {
+  sectionHeader: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
-  },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
-  },
-  formPlaceholder: {
-    height: 120,
-    backgroundColor: "black",
-    borderRadius: 12,
-    justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  uploadButton: {
-    backgroundColor: "#1DB954",
-    paddingVertical: 10,
-    borderRadius: 25,
-    alignItems: "center",
-  },
-  paddedButton: {
-    paddingLeft: 20,
-    paddingRight: 20,
-  },
-  uploadButtonText: {
-    fontWeight: "600",
-    fontSize: 16,
-  },
-  cell: {
-    flex: 2,
-    padding: 8,
-    fontSize: 12,
-    fontWeight: "bold",
-  },
-  row: {
-    flexDirection: "row",
+    gap: Spacing.md,
+    marginTop: Spacing.lg,
+    padding: Spacing.md,
+    backgroundColor: Palette.elevated,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
   },
   uploadsHeader: {
     flex: 1,
-    padding: 5,
-    fontSize: 18,
-    fontWeight: "bold",
   },
-  uploadsHeaderIcon: {
-    paddingRight: 18,
-    marginTop: 4,
+  loader: {
+    minHeight: 160,
   },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
+  listPadding: {
+    paddingBottom: Spacing.xxl,
+  },
+  empty: {
+    ...surfaceStyle,
+    borderTopWidth: 0,
     alignItems: "center",
-    paddingVertical: 40,
+    paddingVertical: Spacing.xxl,
+  },
+  cell: {
+    flex: 1,
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: Spacing.md,
+    minHeight: 52,
+    padding: Spacing.md,
+    backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderTopWidth: 0,
+    borderColor: Palette.hairline,
+  },
+  highlight: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: Tints.acidFlash,
+    borderWidth: 1,
+    borderColor: Tints.acidBorder,
   },
   previewImage: {
     height: 200,
     width: 200,
-    margin: "auto",
-  },
-  imageContainer: {
-    position: "relative",
-  },
-  editIcon: {
-    color: "antiquewhite",
-    position: "absolute",
-    right: 0,
-    bottom: 0,
+    alignSelf: "center",
+    borderWidth: 1,
+    borderColor: Palette.hairline,
   },
   audioModalContainer: {
     flex: 1,
-    backgroundColor: "#000",
+    padding: Spacing.lg,
+    backgroundColor: Palette.obsidian,
+  },
+  audioModalBody: {
+    flex: 1,
   },
   audioModalHeader: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    paddingHorizontal: 16,
-    paddingVertical: 12,
+    gap: Spacing.md,
   },
   audioModalTitle: {
     flex: 1,
-    marginRight: 12,
-    fontSize: 16,
-    fontWeight: "700",
   },
 });
 

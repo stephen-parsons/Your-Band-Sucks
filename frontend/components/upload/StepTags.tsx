@@ -3,11 +3,10 @@ import { ThemedText } from "@/components/themed-text";
 import Tag from "@/components/ui/Tag";
 import { Dispatch, SetStateAction } from "react";
 import { StyleSheet } from "react-native";
-import Animated, {
-  FadeInDown,
-  LinearTransition,
-} from "react-native-reanimated";
-import { PressableScale } from "./PressableScale";
+import Animated, { LinearTransition } from "react-native-reanimated";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { reveal } from "@/constants/motion";
+import { uploadStyles } from "./styles";
 
 interface StepTagsProps {
   tags: string[];
@@ -29,21 +28,21 @@ export function StepTags({
   return (
     <Animated.View
       layout={LinearTransition.springify()}
-      style={styles.container}
+      style={uploadStyles.container}
     >
-      <Animated.View entering={FadeInDown.duration(420).springify()}>
-        <ThemedText style={styles.headline}>Tag it up</ThemedText>
-        <ThemedText style={styles.subcopy}>
+      <Animated.View entering={reveal()} style={uploadStyles.intro}>
+        <ThemedText type="display">Tag it up</ThemedText>
+        <ThemedText type="muted">
           Add at least one tag so people can find your track.
         </ThemedText>
       </Animated.View>
 
       <Animated.View
-        entering={FadeInDown.delay(80).duration(380).springify()}
+        entering={reveal(1)}
         layout={LinearTransition.springify()}
-        style={styles.fieldBlock}
+        style={[uploadStyles.field, styles.fieldBlock]}
       >
-        <ThemedText style={styles.label}>Search tags</ThemedText>
+        <ThemedText type="label">Search tags</ThemedText>
         <Autocomplete
           placeholder="Search or add a new tag"
           options={tagOptions}
@@ -57,9 +56,9 @@ export function StepTags({
 
       {tags.length > 0 && (
         <Animated.View
-          entering={FadeInDown.duration(320).springify()}
+          entering={reveal()}
           layout={LinearTransition.springify()}
-          style={styles.tagContainer}
+          style={uploadStyles.tags}
         >
           {tags.map((tag, idx) => (
             <Tag
@@ -77,12 +76,12 @@ export function StepTags({
 
       {canContinue && (
         <Animated.View
-          entering={FadeInDown.duration(320).springify()}
+          entering={reveal()}
           layout={LinearTransition.springify()}
         >
-          <PressableScale onPress={onContinue} style={styles.button}>
-            <ThemedText style={styles.buttonText}>Continue</ThemedText>
-          </PressableScale>
+          <Button onPress={onContinue}>
+            <ButtonText>Continue</ButtonText>
+          </Button>
         </Animated.View>
       )}
     </Animated.View>
@@ -90,44 +89,7 @@ export function StepTags({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: "100%",
-    gap: 16,
-  },
-  headline: {
-    fontSize: 26,
-    fontWeight: "800",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  subcopy: {
-    textAlign: "center",
-    color: "rgba(255,255,255,0.65)",
-    fontSize: 15,
-    lineHeight: 22,
-  },
   fieldBlock: {
-    width: "100%",
     zIndex: 10,
-  },
-  label: {
-    fontWeight: "600",
-    marginBottom: 6,
-  },
-  tagContainer: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    alignItems: "center",
-  },
-  button: {
-    backgroundColor: "#1DB954",
-    paddingVertical: 14,
-    borderRadius: 28,
-    alignItems: "center",
-    marginTop: 4,
-  },
-  buttonText: {
-    fontWeight: "700",
-    fontSize: 16,
   },
 });

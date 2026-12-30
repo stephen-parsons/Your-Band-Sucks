@@ -1,3 +1,4 @@
+import { Palette, Spacing } from "@/constants/theme";
 import { Post } from "@/service/posts";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { memo, useCallback, useState } from "react";
@@ -42,8 +43,8 @@ function LikeButtonComponent({
     const value = !voted
       ? 0
       : variant === "like"
-        ? likedSharedValue.value
-        : 1 - likedSharedValue.value;
+        ? likedSharedValue.get()
+        : 1 - likedSharedValue.get();
     return {
       transform: [
         {
@@ -57,8 +58,8 @@ function LikeButtonComponent({
     const value = !voted
       ? 0
       : variant === "like"
-        ? likedSharedValue.value
-        : 1 - likedSharedValue.value;
+        ? likedSharedValue.get()
+        : 1 - likedSharedValue.get();
     return {
       transform: [{ scale: value }],
       opacity: value,
@@ -88,43 +89,47 @@ function LikeButtonComponent({
   const updateLikeStatus = useCallback(() => {
     // `like` button and current `like` value is 0 (`dislike`)
     // update `like` value to 1 (`like`)
-    if (variant === "like" && likedSharedValue.value === 0) {
+    if (variant === "like" && likedSharedValue.get() === 0) {
       void service
         .updateLikeStatus({ liked: true, songId })
         .catch(catchLikeError);
-      likedSharedValue.value = withSpring(1, undefined, voteCallback);
+      likedSharedValue.set(withSpring(1, undefined, voteCallback));
       // `like` dislike and current `like` value is 1 (`like`)
       // update `like` value to 0 (`dislike`)
-    } else if (variant === "dislike" && likedSharedValue.value === 1) {
+    } else if (variant === "dislike" && likedSharedValue.get() === 1) {
       void service
         .updateLikeStatus({ liked: false, songId })
         .catch(catchLikeError);
-      likedSharedValue.value = withSpring(0, undefined, voteCallback);
+      likedSharedValue.set(withSpring(0, undefined, voteCallback));
       // `like` dislike and current `like` value is 0 (`dislike` OR `null`)
       // distinguish between a dislike and no like value at all with `voted`
       // update `like` value to 0 (`dislike`)
     } else if (
       variant === "dislike" &&
-      likedSharedValue.value === 0 &&
+      likedSharedValue.get() === 0 &&
       !voted
     ) {
       void service
         .updateLikeStatus({ liked: false, songId })
         .catch(catchLikeError);
       //set like value to 1, then to 0 to simulate a dislike selection (fills the dislike button)
-      likedSharedValue.value = 1;
-      likedSharedValue.value = withSpring(0, undefined, voteCallback);
+      likedSharedValue.set(1);
+      likedSharedValue.set(withSpring(0, undefined, voteCallback));
     }
   }, [variant, service, voted, voteCallback, songId]);
 
   return (
     <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={variant === "like" ? "Like" : "Dislike"}
+      accessibilityState={{ selected: voted === variant }}
+      hitSlop={8}
       onPressIn={() => Vibration.vibrate(100)}
       onPress={() => {
         //update voted status
         if (!voted) setVoted(variant);
         //debounce, only update status if shared value it fully set
-        if (likedSharedValue.value !== 1 && likedSharedValue.value !== 0)
+        if (likedSharedValue.get() !== 1 && likedSharedValue.get() !== 0)
           return;
 
         updateLikeStatus();
@@ -159,10 +164,14 @@ function LikeBarComponent({ songId, like }: LikeBarProps) {
           voted={voted}
           setVoted={setVoted}
         />
-        <ThemedText style={styles.likeText}>This rules!</ThemedText>
+        <ThemedText type="label" style={styles.likeText}>
+          This rules!
+        </ThemedText>
       </View>
       <View style={styles.likeView}>
-        <ThemedText style={styles.likeText}>idk, kinda whack...</ThemedText>
+        <ThemedText type="label" style={styles.likeText}>
+          idk, kinda whack...
+        </ThemedText>
         <LikeButton
           songId={songId}
           variant="dislike"
@@ -180,28 +189,53 @@ export const LikeBar = memo(LikeBarComponent);
 const styles = StyleSheet.create({
   likeButton: {
     flexDirection: "row",
-    justifyContent: "space-between",
-    paddingLeft: 16,
-    paddingRight: 16,
+    gap: Spacing.sm,
   },
   likeView: {
+    flex: 1,
     flexDirection: "row",
     alignItems: "center",
+    justifyContent: "center",
+    gap: Spacing.sm,
+    minHeight: 48,
+    paddingHorizontal: Spacing.sm,
+    paddingVertical: Spacing.xs,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.obsidian,
   },
   likeText: {
-    padding: 5,
+    flexShrink: 1,
+    color: Palette.bone,
+    letterSpacing: 0.6,
   },
 });
 
+const ICON_SIZE = 26;
+
 const HeartOutline = (
-  <MaterialCommunityIcons name={"heart-outline"} size={32} color={"white"} />
+  <MaterialCommunityIcons
+    name={"heart-outline"}
+    size={ICON_SIZE}
+    color={Palette.bone}
+  />
 );
 const HeartDislikeOutline = (
-  <Ionicons name={"heart-dislike-outline"} size={32} color={"white"} />
+  <Ionicons
+    name={"heart-dislike-outline"}
+    size={ICON_SIZE}
+    color={Palette.bone}
+  />
 );
-const Heart = <MaterialCommunityIcons name={"heart"} size={32} color={"red"} />;
+const Heart = (
+  <MaterialCommunityIcons
+    name={"heart"}
+    size={ICON_SIZE}
+    color={Palette.positive}
+  />
+);
 const HeartDislike = (
-  <Ionicons name={"heart-dislike"} size={32} color={"red"} />
+  <Ionicons name={"heart-dislike"} size={ICON_SIZE} color={Palette.negative} />
 );
 
 function likeToInt(like: LikeBarProps["like"]) {

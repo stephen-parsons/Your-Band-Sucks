@@ -1,9 +1,13 @@
 import { ThemedText } from "@/components/themed-text";
 import Tag from "@/components/ui/Tag";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
+import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
 import { formatFileSize } from "./constants";
-import { PressableScale } from "./PressableScale";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { reveal } from "@/constants/motion";
+import { Surface } from "@/components/ui/Surface";
+import { Palette, Spacing } from "@/constants/theme";
+import { uploadStyles } from "./styles";
 
 interface StepConfirmProps {
   title: string;
@@ -38,11 +42,9 @@ export function StepConfirm({
         exiting={FadeOut.duration(240)}
         style={styles.loaderWrap}
       >
-        <ActivityIndicator size="large" color="#1DB954" />
-        <ThemedText style={styles.loaderText}>
-          Uploading your track...
-        </ThemedText>
-        <ThemedText style={styles.loaderSub}>
+        <ActivityIndicator size="large" color={Palette.acid} />
+        <ThemedText type="subtitle">Uploading your track...</ThemedText>
+        <ThemedText type="muted" style={styles.loaderSub}>
           Hang tight — this usually takes a moment.
         </ThemedText>
       </Animated.View>
@@ -52,21 +54,23 @@ export function StepConfirm({
   return (
     <Animated.View
       key="confirm"
-      entering={FadeInDown.duration(420).springify()}
+      entering={reveal()}
       exiting={FadeOut.duration(240)}
-      style={styles.container}
+      style={uploadStyles.container}
     >
-      <ThemedText style={styles.headline}>Looking good?</ThemedText>
-      <ThemedText style={styles.subcopy}>
-        Double-check the details before we send it up.
-      </ThemedText>
+      <View style={uploadStyles.intro}>
+        <ThemedText type="display">Looking good?</ThemedText>
+        <ThemedText type="muted">
+          Double-check the details before we send it up.
+        </ThemedText>
+      </View>
 
-      <View style={styles.card}>
+      <Surface style={styles.card}>
         <DetailRow label="Title" value={title} />
         <DetailRow label="Description" value={description} />
         <View style={styles.row}>
-          <ThemedText style={styles.label}>Tags</ThemedText>
-          <View style={styles.tagRow}>
+          <ThemedText type="label">Tags</ThemedText>
+          <View style={uploadStyles.tags}>
             {tags.map((tag, idx) => (
               <Tag
                 key={`${tag}-${idx}`}
@@ -79,23 +83,35 @@ export function StepConfirm({
         </View>
         <DetailRow label="File" value={fileName} />
         <DetailRow label="Size" value={formatFileSize(fileSize)} />
-      </View>
+      </Surface>
 
       <View style={styles.editRow}>
-        <PressableScale onPress={onEditForm} style={styles.secondaryButton}>
-          <ThemedText style={styles.secondaryButtonText}>Edit form</ThemedText>
-        </PressableScale>
-        <PressableScale onPress={onEditTags} style={styles.secondaryButton}>
-          <ThemedText style={styles.secondaryButtonText}>Edit tags</ThemedText>
-        </PressableScale>
-        <PressableScale onPress={onEditFile} style={styles.secondaryButton}>
-          <ThemedText style={styles.secondaryButtonText}>Edit file</ThemedText>
-        </PressableScale>
+        <Button
+          onPress={onEditForm}
+          variant="secondary"
+          style={styles.secondaryButton}
+        >
+          <ButtonText>Edit form</ButtonText>
+        </Button>
+        <Button
+          onPress={onEditTags}
+          variant="secondary"
+          style={styles.secondaryButton}
+        >
+          <ButtonText>Edit tags</ButtonText>
+        </Button>
+        <Button
+          onPress={onEditFile}
+          variant="secondary"
+          style={styles.secondaryButton}
+        >
+          <ButtonText>Edit file</ButtonText>
+        </Button>
       </View>
 
-      <PressableScale onPress={onUpload} style={styles.primaryButton}>
-        <ThemedText style={styles.primaryButtonText}>Upload</ThemedText>
-      </PressableScale>
+      <Button onPress={onUpload}>
+        <ButtonText>Upload</ButtonText>
+      </Button>
     </Animated.View>
   );
 }
@@ -103,95 +119,35 @@ export function StepConfirm({
 function DetailRow({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.row}>
-      <ThemedText style={styles.label}>{label}</ThemedText>
-      <ThemedText style={styles.value}>{value}</ThemedText>
+      <ThemedText type="label">{label}</ThemedText>
+      <ThemedText>{value}</ThemedText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: "100%",
-    gap: 16,
-  },
-  headline: {
-    fontSize: 26,
-    fontWeight: "800",
-    textAlign: "center",
-  },
-  subcopy: {
-    textAlign: "center",
-    color: "rgba(255,255,255,0.65)",
-    marginTop: -8,
-  },
   card: {
     width: "100%",
-    borderRadius: 18,
-    padding: 18,
-    gap: 14,
-    backgroundColor: "rgba(255,255,255,0.06)",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.1)",
+    gap: Spacing.lg,
   },
   row: {
-    gap: 4,
-  },
-  label: {
-    fontSize: 11,
-    fontWeight: "700",
-    letterSpacing: 0.5,
-    textTransform: "uppercase",
-    color: "rgba(255,255,255,0.45)",
-  },
-  value: {
-    fontSize: 16,
-    lineHeight: 22,
-  },
-  tagRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    marginTop: 4,
+    gap: Spacing.xs,
   },
   editRow: {
     flexDirection: "row",
-    gap: 10,
+    gap: Spacing.sm,
   },
   secondaryButton: {
     flex: 1,
-    paddingVertical: 12,
-    paddingHorizontal: 12,
-    borderRadius: 24,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-    backgroundColor: "rgba(255,255,255,0.04)",
-  },
-  secondaryButtonText: {
-    fontWeight: "600",
-  },
-  primaryButton: {
-    backgroundColor: "#1DB954",
-    paddingVertical: 14,
-    borderRadius: 28,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    fontWeight: "700",
-    fontSize: 16,
+    paddingHorizontal: Spacing.xs,
   },
   loaderWrap: {
     alignItems: "center",
     justifyContent: "center",
-    gap: 14,
-    paddingVertical: 40,
-  },
-  loaderText: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: "#fff",
+    gap: Spacing.md,
+    paddingVertical: Spacing.xxl,
   },
   loaderSub: {
-    color: "rgba(255,255,255,0.6)",
     textAlign: "center",
   },
 });

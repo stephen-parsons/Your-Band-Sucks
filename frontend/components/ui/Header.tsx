@@ -1,16 +1,15 @@
-import { useThemeColor } from "@/hooks/use-theme-color";
+import { reveal } from "@/constants/motion";
+import { Palette, Spacing } from "@/constants/theme";
 import { FontAwesome5, MaterialCommunityIcons } from "@expo/vector-icons";
 import { signOut } from "aws-amplify/auth";
 import { useState } from "react";
-import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  TouchableOpacity,
-  View,
-} from "react-native";
-import Animated, { FadeInUp } from "react-native-reanimated";
+import { Modal, Pressable, StyleSheet, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { ThemedText } from "../themed-text";
+import { Button, ButtonText } from "./Button";
+import { modalStyles } from "./Surface";
+
+const ENTERING = reveal();
 
 export function Header({
   text,
@@ -19,128 +18,102 @@ export function Header({
   text: string;
   signOut?: boolean;
 }) {
-  const signoutButtonColor = useThemeColor({}, "text");
   const [isModalVisible, setModalVisible] = useState(false);
   return (
     <>
-      <View style={{ position: "relative", justifyContent: "center" }}>
+      <View style={styles.header}>
+        <View style={styles.marker} />
         <ThemedText
-          style={{
-            fontSize: 20,
-            textAlign: "center",
-            backgroundColor: "black",
-            padding: 10,
-            fontWeight: "bold",
-          }}
+          type="subtitle"
+          accessibilityRole="header"
+          style={styles.title}
         >
           {text}
         </ThemedText>
-        {showSignOut && (
+        {showSignOut ? (
           <Pressable
-            style={{ position: "absolute", left: "90%" }}
+            style={styles.iconButton}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
             onPress={() => {
               setModalVisible(true);
             }}
           >
-            <FontAwesome5
-              name="sign-out-alt"
-              size={24}
-              color={signoutButtonColor}
-            />
+            <FontAwesome5 name="sign-out-alt" size={16} color={Palette.bone} />
           </Pressable>
-        )}
+        ) : null}
       </View>
 
-      {showSignOut && (
+      {showSignOut ? (
         <Modal
           visible={isModalVisible}
           animationType="fade"
           transparent={true}
           onRequestClose={() => setModalVisible(false)}
         >
-          <View style={styles.modalOverlay}>
-            <Animated.View entering={FadeInUp} style={styles.modalContent}>
-              <View style={styles.modalHeader}>
-                <ThemedText style={styles.modalTitle}>
+          <View style={modalStyles.overlay}>
+            <Animated.View entering={ENTERING} style={modalStyles.card}>
+              <View style={modalStyles.header}>
+                <ThemedText type="subtitle" style={modalStyles.title}>
                   Do you want to sign out?
                 </ThemedText>
-                <TouchableOpacity onPress={() => setModalVisible(false)}>
-                  <MaterialCommunityIcons name="close" color="#333" size={24} />
-                </TouchableOpacity>
+                <Pressable
+                  onPress={() => setModalVisible(false)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                >
+                  <MaterialCommunityIcons
+                    name="close"
+                    color={Palette.muted}
+                    size={22}
+                  />
+                </Pressable>
               </View>
 
-              <View style={styles.formPlaceholder}>
-                <TouchableOpacity
-                  //TODO: show loader
-                  onPress={() => signOut()}
-                  style={[styles.uploadButton, styles.paddedButton]}
-                >
-                  <ThemedText style={styles.uploadButtonText}>
-                    See ya!
-                  </ThemedText>
-                </TouchableOpacity>
-              </View>
+              <Button
+                //TODO: show loader
+                onPress={() => signOut()}
+              >
+                <ButtonText>See ya!</ButtonText>
+              </Button>
             </Animated.View>
           </View>
         </Modal>
-      )}
+      ) : null}
     </>
   );
 }
 
 const styles = StyleSheet.create({
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.4)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 20,
-  },
-  modalContent: {
-    opacity: 0.92,
-    width: "100%",
-    borderWidth: 2,
-    borderColor: "antiquewhite",
-    backgroundColor: "black",
-    borderRadius: 20,
-    padding: 24,
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.1,
-    shadowRadius: 20,
-    elevation: 10,
-  },
-  modalHeader: {
+  header: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 20,
+    gap: Spacing.md,
+    minHeight: 56,
+    paddingVertical: Spacing.md,
+    backgroundColor: Palette.obsidian,
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.hairline,
   },
-  modalTitle: {
-    fontSize: 18,
-    fontWeight: "bold",
+  marker: {
+    width: 8,
+    height: 8,
+    backgroundColor: Palette.acid,
   },
-  formPlaceholder: {
-    height: 120,
-    backgroundColor: "black",
-    borderRadius: 12,
+  title: {
+    flex: 1,
+    textTransform: "uppercase",
+    letterSpacing: -0.4,
+  },
+  iconButton: {
+    width: 34,
+    height: 34,
+    alignItems: "center",
     justifyContent: "center",
-    alignItems: "center",
-    marginBottom: 20,
-  },
-  uploadButton: {
-    backgroundColor: "#1DB954",
-    paddingVertical: 10,
-    borderRadius: 25,
-    alignItems: "center",
-  },
-  paddedButton: {
-    paddingLeft: 20,
-    paddingRight: 20,
-  },
-  uploadButtonText: {
-    color: "white",
-    fontWeight: "600",
-    fontSize: 16,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.surface,
   },
 });

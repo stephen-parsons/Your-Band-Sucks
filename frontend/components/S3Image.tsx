@@ -1,3 +1,4 @@
+import { Motion, Palette, Radius } from "@/constants/theme";
 import usePresignedUrl from "@/hooks/use-presigned-url";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import Constants from "expo-constants";
@@ -30,32 +31,40 @@ export default function S3Image({ style, source }: S3ImageProps) {
 
   if (error || loadError) {
     return (
-      <View style={[styles.broken, style]}>
+      <View style={[styles.frame, styles.broken, style]}>
         <MaterialCommunityIcons
           name="image-broken-variant"
           size={iconSize}
-          color="#999"
+          color={Palette.muted}
         />
       </View>
     );
   }
 
-  if (!url) return null;
+  if (!url) return <View style={[styles.frame, style]} />;
 
   return (
     <Image
       source={{ uri: url, cacheKey: source }}
-      style={style}
+      style={[styles.frame, style]}
+      contentFit="cover"
+      transition={Motion.base}
+      recyclingKey={source}
       onError={() => setLoadError(true)}
     />
   );
 }
 
 const styles = StyleSheet.create({
+  frame: {
+    backgroundColor: Palette.elevated,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    borderRadius: Radius.none,
+    overflow: "hidden",
+  },
   broken: {
     alignItems: "center",
     justifyContent: "center",
-    backgroundColor: "#E8E8E8",
-    overflow: "hidden",
   },
 });

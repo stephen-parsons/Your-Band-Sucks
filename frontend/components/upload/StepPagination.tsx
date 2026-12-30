@@ -1,9 +1,12 @@
+import { RevealEasing } from "@/constants/motion";
+import { Motion, Palette, Spacing } from "@/constants/theme";
 import { useEffect } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
-    useAnimatedStyle,
-    useSharedValue,
-    withSpring,
+  interpolate,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
 } from "react-native-reanimated";
 import { UploadStep } from "./constants";
 
@@ -11,36 +14,37 @@ interface StepPaginationProps {
   step: UploadStep;
 }
 
+const STEPS: readonly UploadStep[] = [1, 2, 3, 4];
+
 function Dot({ active }: { active: boolean }) {
-  const width = useSharedValue(active ? 24 : 8);
-  const opacity = useSharedValue(active ? 1 : 0.35);
+  const progress = useSharedValue(active ? 1 : 0);
 
   useEffect(() => {
-    width.value = withSpring(active ? 24 : 8, {
-      damping: 16,
-      stiffness: 220,
-    });
-    opacity.value = withSpring(active ? 1 : 0.35, {
-      damping: 16,
-      stiffness: 220,
-    });
-  }, [active, opacity, width]);
+    progress.set(
+      withTiming(active ? 1 : 0, {
+        duration: Motion.base,
+        easing: RevealEasing,
+      }),
+    );
+  }, [active, progress]);
 
   const animatedStyle = useAnimatedStyle(() => ({
-    width: width.value,
-    opacity: opacity.value,
+    transform: [{ scale: interpolate(progress.get(), [0, 1], [0.6, 1]) }],
   }));
 
-  return <Animated.View style={[styles.dot, animatedStyle]} />;
+  return (
+    <Animated.View
+      style={[styles.dot, active ? styles.dotActive : null, animatedStyle]}
+    />
+  );
 }
 
 export function StepPagination({ step }: StepPaginationProps) {
   return (
     <View style={styles.row} accessibilityRole="progressbar">
-      <Dot active={step === 1} />
-      <Dot active={step === 2} />
-      <Dot active={step === 3} />
-      <Dot active={step === 4} />
+      {STEPS.map((value) => (
+        <Dot key={value} active={step === value} />
+      ))}
     </View>
   );
 }
@@ -50,12 +54,15 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-    paddingVertical: 16,
+    gap: Spacing.md,
+    paddingVertical: Spacing.lg,
   },
   dot: {
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#1DB954",
+    width: 10,
+    height: 10,
+    backgroundColor: Palette.muted,
+  },
+  dotActive: {
+    backgroundColor: Palette.acid,
   },
 });

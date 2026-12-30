@@ -23,6 +23,10 @@ const MAPPING = {
   "chevron.right": "chevron-right",
   "audio.jack.stereo": "audiotrack",
   table: "table-rows",
+  person: "person-outline",
+  "square.and.arrow.up": "file-upload",
+  waveform: "graphic-eq",
+  trophy: "emoji-events",
 } as IconMapping;
 
 /**

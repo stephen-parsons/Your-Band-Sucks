@@ -1,18 +1,22 @@
 import { Tabs } from "expo-router";
 import React from "react";
+import { StyleSheet } from "react-native";
 
 import { HapticTab } from "@/components/haptic-tab";
 import { IconSymbol } from "@/components/ui/icon-symbol";
-import { Colors } from "@/constants/theme";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import { Colors, FontFamily, Palette } from "@/constants/theme";
+
+const ICON_SIZE = 22;
 
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
-
   return (
     <Tabs
       screenOptions={{
-        tabBarActiveTintColor: Colors[colorScheme ?? "light"].tint,
+        tabBarActiveTintColor: Colors.dark.tabIconSelected,
+        tabBarInactiveTintColor: Colors.dark.tabIconDefault,
+        tabBarStyle: styles.tabBar,
+        tabBarLabelStyle: styles.tabLabel,
+        sceneStyle: styles.scene,
         headerShown: false,
         tabBarButton: HapticTab,
         animation: "fade",
@@ -30,7 +34,7 @@ export default function TabLayout() {
         options={{
           title: "Profile",
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="house.fill" color={color} />
+            <IconSymbol size={ICON_SIZE} name="person" color={color} />
           ),
         }}
       />
@@ -39,7 +43,11 @@ export default function TabLayout() {
         options={{
           title: "Upload",
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="audio.jack.stereo" color={color} />
+            <IconSymbol
+              size={ICON_SIZE}
+              name="square.and.arrow.up"
+              color={color}
+            />
           ),
         }}
       />
@@ -48,11 +56,7 @@ export default function TabLayout() {
         options={{
           title: "Feed",
           tabBarIcon: ({ color }) => (
-            <IconSymbol
-              size={28}
-              name="chevron.left.forwardslash.chevron.right"
-              color={color}
-            />
+            <IconSymbol size={ICON_SIZE} name="waveform" color={color} />
           ),
         }}
       />
@@ -61,10 +65,28 @@ export default function TabLayout() {
         options={{
           title: "Leaderboard",
           tabBarIcon: ({ color }) => (
-            <IconSymbol size={28} name="table" color={color} />
+            <IconSymbol size={ICON_SIZE} name="trophy" color={color} />
           ),
         }}
       />
     </Tabs>
   );
 }
+
+const styles = StyleSheet.create({
+  tabBar: {
+    backgroundColor: Palette.obsidian,
+    borderTopWidth: 1,
+    borderTopColor: Palette.hairline,
+    elevation: 0,
+  },
+  tabLabel: {
+    fontFamily: FontFamily.mono.medium,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    textTransform: "uppercase",
+  },
+  scene: {
+    backgroundColor: Palette.obsidian,
+  },
+});

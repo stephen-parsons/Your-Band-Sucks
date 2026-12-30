@@ -1,7 +1,8 @@
+import { Palette, Spacing } from "@/constants/theme";
 import { useWebSocketContext } from "@/components/WebSocketProvider";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useCallback, useEffect, useRef } from "react";
-import { StyleSheet, TouchableOpacity, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
   FadeInUp,
@@ -33,26 +34,24 @@ export function LikeNotificationBanner() {
 
   const removeCurrent = useCallback(() => {
     const id = currentIdRef.current;
-    isExiting.value = false;
+    isExiting.set(false);
     if (id) {
       dismissNotification(id);
     }
   }, [dismissNotification, isExiting]);
 
   const animateOutAndDismiss = useCallback(() => {
-    if (isExiting.value) {
+    if (isExiting.get()) {
       return;
     }
-    isExiting.value = true;
-    opacity.value = withTiming(0, { duration: EXIT_DURATION_MS });
-    translateY.value = withTiming(
-      -200,
-      { duration: EXIT_DURATION_MS },
-      (finished) => {
+    isExiting.set(true);
+    opacity.set(withTiming(0, { duration: EXIT_DURATION_MS }));
+    translateY.set(
+      withTiming(-200, { duration: EXIT_DURATION_MS }, (finished) => {
         if (finished) {
           runOnJS(removeCurrent)();
         }
-      },
+      }),
     );
   }, [isExiting, opacity, removeCurrent, translateY]);
 
@@ -60,9 +59,9 @@ export function LikeNotificationBanner() {
     if (!current) {
       return;
     }
-    isExiting.value = false;
-    translateY.value = 0;
-    opacity.value = 1;
+    isExiting.set(false);
+    translateY.set(0);
+    opacity.set(1);
     const timer = setTimeout(animateOutAndDismiss, AUTO_DISMISS_MS);
     return () => clearTimeout(timer);
   }, [current?.id, animateOutAndDismiss, isExiting, opacity, translateY]);
@@ -71,13 +70,13 @@ export function LikeNotificationBanner() {
     .activeOffsetY(-10)
     .failOffsetX([-20, 20])
     .onUpdate((event) => {
-      if (isExiting.value) {
+      if (isExiting.get()) {
         return;
       }
-      translateY.value = Math.min(0, event.translationY);
+      translateY.set(Math.min(0, event.translationY));
     })
     .onEnd((event) => {
-      if (isExiting.value) {
+      if (isExiting.get()) {
         return;
       }
       // If the user has swiped up enough or is swiping up fast enough, dismiss the notification
@@ -89,12 +88,12 @@ export function LikeNotificationBanner() {
         return;
       }
       // Otherwise, spring back to the original position
-      translateY.value = withSpring(0);
+      translateY.set(withSpring(0));
     });
 
   const animatedStyle = useAnimatedStyle(() => ({
-    opacity: opacity.value,
-    transform: [{ translateY: translateY.value }],
+    opacity: opacity.get(),
+    transform: [{ translateY: translateY.get() }],
   }));
 
   if (!current) {
@@ -112,17 +111,24 @@ export function LikeNotificationBanner() {
           entering={FadeInUp}
           style={[styles.banner, animatedStyle]}
         >
+          <View style={styles.marker} />
           <View style={styles.textWrap}>
-            <ThemedText style={styles.title}>New like</ThemedText>
+            <ThemedText type="label" style={styles.title}>
+              New like
+            </ThemedText>
             <ThemedText style={styles.message}>{current.message}</ThemedText>
           </View>
-          <TouchableOpacity
+          <Pressable
             onPress={animateOutAndDismiss}
             accessibilityLabel="Dismiss notification"
             hitSlop={12}
           >
-            <MaterialCommunityIcons name="close" color="#f5f5f5" size={22} />
-          </TouchableOpacity>
+            <MaterialCommunityIcons
+              name="close"
+              color={Palette.muted}
+              size={20}
+            />
+          </Pressable>
         </Animated.View>
       </GestureDetector>
     </View>
@@ -132,31 +138,34 @@ export function LikeNotificationBanner() {
 const styles = StyleSheet.create({
   container: {
     position: "absolute",
-    left: 16,
-    right: 16,
+    left: Spacing.lg,
+    right: Spacing.lg,
     zIndex: 1000,
   },
   banner: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: "black",
-    borderWidth: 2,
-    borderColor: "antiquewhite",
-    borderRadius: 16,
-    paddingVertical: 14,
-    paddingHorizontal: 16,
-    opacity: 0.95,
+    gap: Spacing.md,
+    backgroundColor: Palette.elevated,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    padding: Spacing.lg,
+    boxShadow: "0 8px 24px rgba(0, 0, 0, 0.6)",
+  },
+  marker: {
+    width: 8,
+    height: 8,
+    backgroundColor: Palette.acid,
   },
   textWrap: {
     flex: 1,
+    gap: Spacing.xs,
   },
   title: {
-    fontSize: 14,
-    fontWeight: "700",
-    marginBottom: 2,
+    color: Palette.acid,
   },
   message: {
     fontSize: 14,
+    lineHeight: 20,
   },
 });

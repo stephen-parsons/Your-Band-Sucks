@@ -1,4 +1,6 @@
 import { ErrorModal } from "@/components/ErrorModal";
+import { Loader } from "@/components/ui/Loader";
+import { Palette, Spacing } from "@/constants/theme";
 import AccountProfile from "@/components/Profile";
 import { useWebSocketContext } from "@/components/WebSocketProvider";
 import { useErrorRetry } from "@/hooks/use-error-retry";
@@ -9,7 +11,7 @@ import { bumpLikeCountIfPresent } from "@/util/likeCountList";
 import { LikeCountUpdatePayload } from "@/util/websocket";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useAuthContext } from "../auth";
 
 export default function Profile() {
@@ -117,11 +119,7 @@ export default function Profile() {
         retryCount={retryCount}
         onRetry={() => onRetry(() => setError(null))}
       />
-      {isLoading && (
-        <View style={styles.loaderContainer}>
-          <ActivityIndicator size="large" color="#1DB954" />
-        </View>
-      )}
+      {isLoading ? <Loader /> : null}
       {!error && isAuthenticated && user && !isLoading && (
         <AccountProfile
           {...user}
@@ -142,18 +140,7 @@ export default function Profile() {
 const styles = StyleSheet.create({
   container: {
     height: "100%",
-    padding: 20,
-    backgroundColor: "#000",
-  },
-  horizontal: {
-    flexDirection: "column",
-    padding: 10,
-  },
-  gif: { height: 280, width: "auto", marginTop: 200 },
-  loaderContainer: {
-    flex: 1,
-    justifyContent: "center",
-    alignItems: "center",
-    paddingVertical: 40,
+    paddingHorizontal: Spacing.lg,
+    backgroundColor: Palette.obsidian,
   },
 });

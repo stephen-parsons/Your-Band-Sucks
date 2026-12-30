@@ -1,7 +1,9 @@
-import { Entypo, FontAwesome5 } from "@expo/vector-icons";
-import { StyleSheet, Text, View } from "react-native";
+import { ThemedText } from "@/components/themed-text";
+import { Palette, Radius, Spacing } from "@/constants/theme";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { Pressable, StyleSheet, View } from "react-native";
 
-export default function ({
+export default function Tag({
   tag,
   idx,
   onPress,
@@ -14,49 +16,49 @@ export default function ({
 }) {
   return (
     <View style={styles.tag}>
-      <FontAwesome5
-        name="hashtag"
-        style={styles.hashtag}
-        size={12}
-        color="black"
-      ></FontAwesome5>
-      <Text style={styles.tagText}>{tag}</Text>
-      {showCloseIcon && (
-        <Entypo
+      <ThemedText type="mono" style={styles.hashtag}>
+        #
+      </ThemedText>
+      <ThemedText type="mono" numberOfLines={1} style={styles.tagText}>
+        {tag}
+      </ThemedText>
+      {showCloseIcon ? (
+        <Pressable
           key={idx}
-          name="circle-with-cross"
-          size={12}
-          style={styles.xIcon}
-          color="black"
           onPress={onPress}
-        />
-      )}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={`Remove ${tag}`}
+        >
+          <MaterialCommunityIcons
+            name="close"
+            size={14}
+            color={Palette.muted}
+          />
+        </Pressable>
+      ) : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  hashtag: {
-    marginTop: 2,
-  },
   tag: {
-    display: "flex",
     flexDirection: "row",
-    backgroundColor: "#e0e0e0", // Light gray background for the tag
-    borderRadius: 15, // Rounded corners
-    paddingVertical: 5, // Vertical padding
-    paddingHorizontal: 10, // Horizontal padding
-    margin: 5, // Spacing around the tag
-    alignSelf: "flex-start", // Ensures the view only takes up the necessary width
     alignItems: "center",
+    alignSelf: "flex-start",
+    gap: Spacing.xs,
+    paddingVertical: Spacing.xs,
+    paddingHorizontal: Spacing.sm,
+    backgroundColor: Palette.elevated,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    borderRadius: Radius.sharp,
+    maxWidth: "100%",
+  },
+  hashtag: {
+    color: Palette.acid,
   },
   tagText: {
-    color: "#333333", // Darker text color
-    fontWeight: "600", // Semi-bold font weight
-    fontSize: 14, // Font size
-  },
-  xIcon: {
-    marginLeft: 4,
-    marginTop: 1,
+    flexShrink: 1,
   },
 });

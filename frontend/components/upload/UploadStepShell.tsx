@@ -1,7 +1,11 @@
 import { ReactNode } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
-import Animated, { FadeIn, FadeOut } from "react-native-reanimated";
+import { reveal } from "@/constants/motion";
+import { Spacing } from "@/constants/theme";
+import Animated, { FadeOut } from "react-native-reanimated";
 import { UploadStep } from "./constants";
+
+const ENTERING = reveal();
 
 interface UploadStepShellProps {
   step: UploadStep;
@@ -18,7 +22,7 @@ export function UploadStepShell({ step, children }: UploadStepShellProps) {
       >
         <Animated.View
           key={step}
-          entering={FadeIn.duration(420)}
+          entering={ENTERING}
           exiting={FadeOut.duration(280)}
           style={styles.inner}
         >
@@ -38,13 +42,12 @@ const styles = StyleSheet.create({
     flexGrow: 1,
     justifyContent: "center",
     alignItems: "center",
-    paddingVertical: 12,
+    paddingVertical: Spacing.xl,
   },
   inner: {
     width: "100%",
     maxWidth: 520,
     alignItems: "center",
     justifyContent: "center",
-    paddingHorizontal: 8,
   },
 });

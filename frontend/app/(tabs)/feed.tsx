@@ -1,20 +1,25 @@
 import AudioProvider from "@/audio/AudioManager";
-import { AudioPost, ITEM_HEIGHT } from "@/components/AudioPost";
+import { AudioPost } from "@/components/AudioPost";
 import { ErrorModal } from "@/components/ErrorModal";
 import { usePostContext } from "@/components/PostProvider";
 import { Header } from "@/components/ui/Header";
+import { Loader } from "@/components/ui/Loader";
+import { Palette, Spacing } from "@/constants/theme";
 import { useErrorRetry } from "@/hooks/use-error-retry";
 import { Post } from "@/service/posts";
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import {
-    ActivityIndicator,
-    FlatList,
-    StyleSheet,
-    View,
-    ViewabilityConfig,
-    ViewabilityConfigCallbackPair,
+  FlatList,
+  LayoutChangeEvent,
+  ListRenderItem,
+  StyleSheet,
+  View,
+  ViewabilityConfig,
+  ViewabilityConfigCallbackPair,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+const keyExtractor = (post: Post): string => post.id.toString();
 
 export default function Feed() {
   const { posts, isLoading, error, retry } = usePostContext();
@@ -51,10 +56,31 @@ export default function Feed() {
     [posts, currentPost],
   );
 
+  // Each post fills exactly the space between the header and the tab bar.
+  const [pageHeight, setPageHeight] = useState<number>(0);
+
+  const onViewportLayout = useCallback((event: LayoutChangeEvent): void => {
+    setPageHeight(event.nativeEvent.layout.height);
+  }, []);
+
+  const renderItem = useCallback<ListRenderItem<Post>>(
+    ({ item }) => <AudioPost {...item} pageHeight={pageHeight} />,
+    [pageHeight],
+  );
+
+  const getItemLayout = useCallback(
+    (_data: ArrayLike<Post> | null | undefined, index: number) => ({
+      length: pageHeight,
+      offset: pageHeight * index,
+      index,
+    }),
+    [pageHeight],
+  );
+
   return (
     <SafeAreaView
       edges={{ top: "additive", bottom: "off" }}
-      style={{ flex: 1, padding: 20 }}
+      style={styles.container}
     >
       <ErrorModal
         visible={error !== null}
@@ -62,42 +88,31 @@ export default function Feed() {
         retryCount={retryCount}
         onRetry={() => onRetry(retry)}
       />
-      {!isLoading && !error && posts && (
-        <FlatList
-          invertStickyHeaders={isLoading}
-          ListHeaderComponent={
-            isLoading ? (
-              <View style={styles.horizontal}>
-                <ActivityIndicator size="large" color="#0000ff" />
-              </View>
-            ) : (
-              <Header text={"Your band sucks!"} />
-            )
-          }
-          stickyHeaderIndices={[0]}
-          data={posts}
-          keyExtractor={(post) => post.id.toString()}
-          renderItem={({ item }) => <AudioPost {...item} />}
-          onViewableItemsChanged={viewabilityConfigCallback.current}
-          viewabilityConfig={viewabilityConfig}
-          // pagingEnabled={true} // Alternative to snapToInterval for full-screen items
-          snapToInterval={ITEM_HEIGHT}
-          decelerationRate="normal"
-          // Layout Hints
-          disableIntervalMomentum={true} // Prevents skipping multiple items on hard swipes
-          horizontal={false} // Explicitly vertical
-          showsVerticalScrollIndicator={false}
-          snapToAlignment={"start"} // or 'start', 'end'
-          showsHorizontalScrollIndicator={false}
-          //don't scroll if the song has has no like status
-          scrollEnabled={shouldScrollEnable}
-          getItemLayout={(data, index) => ({
-            length: ITEM_HEIGHT,
-            offset: ITEM_HEIGHT * index,
-            index,
-          })}
-        />
-      )}
+      {isLoading ? <Loader /> : null}
+      {!isLoading && !error && posts ? (
+        <>
+          <View style={styles.header}>
+            <Header text={"Fresh tracks. Your call."} />
+          </View>
+          <View style={styles.viewport} onLayout={onViewportLayout}>
+            {pageHeight > 0 ? (
+              <FlatList
+                data={posts}
+                keyExtractor={keyExtractor}
+                renderItem={renderItem}
+                onViewableItemsChanged={viewabilityConfigCallback.current}
+                viewabilityConfig={viewabilityConfig}
+                pagingEnabled
+                disableIntervalMomentum={true} // Prevents skipping multiple items on hard swipes
+                showsVerticalScrollIndicator={false}
+                //don't scroll if the song has has no like status
+                scrollEnabled={shouldScrollEnable}
+                getItemLayout={getItemLayout}
+              />
+            ) : null}
+          </View>
+        </>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -105,11 +120,12 @@ export default function Feed() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    justifyContent: "center",
+    backgroundColor: Palette.obsidian,
   },
-  horizontal: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    padding: 10,
+  header: {
+    paddingHorizontal: Spacing.lg,
+  },
+  viewport: {
+    flex: 1,
   },
 });

@@ -1,4 +1,6 @@
 import { ErrorModal } from "@/components/ErrorModal";
+import { Loader } from "@/components/ui/Loader";
+import { Palette, Spacing } from "@/constants/theme";
 import { Leaderboard } from "@/components/LeaderBoard";
 import { usePostContext } from "@/components/PostProvider";
 import { useWebSocketContext } from "@/components/WebSocketProvider";
@@ -7,7 +9,7 @@ import { Post, Posts } from "@/service/posts";
 import { patchRankedLikeCountList } from "@/util/likeCountList";
 import { LikeCountUpdatePayload } from "@/util/websocket";
 import { useCallback, useEffect, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuthContext } from "../auth";
 
@@ -105,11 +107,7 @@ export default function LeaderBoardView() {
         retryCount={retryCount}
         onRetry={() => onRetry(() => setError(null))}
       />
-      {isLoading && (
-        <View style={styles.horizontal}>
-          <ActivityIndicator size="large" color="#0000ff" />
-        </View>
-      )}
+      {isLoading ? <Loader /> : null}
       {!error && boards && (
         <Leaderboard
           mostLiked={boards.mostLiked}
@@ -123,12 +121,7 @@ export default function LeaderBoardView() {
 const styles = StyleSheet.create({
   container: {
     height: "100%",
-    padding: 20,
-    backgroundColor: "#000",
-  },
-  horizontal: {
-    flexDirection: "row",
-    justifyContent: "space-around",
-    padding: 10,
+    paddingHorizontal: Spacing.lg,
+    backgroundColor: Palette.obsidian,
   },
 });

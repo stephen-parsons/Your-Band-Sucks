@@ -1,11 +1,11 @@
 import { ThemedText } from "@/components/themed-text";
 import { useMemo } from "react";
 import { StyleSheet, TextInput, View } from "react-native";
-import Animated, {
-  FadeInDown,
-  LinearTransition,
-} from "react-native-reanimated";
-import { PressableScale } from "./PressableScale";
+import Animated, { LinearTransition } from "react-native-reanimated";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { reveal } from "@/constants/motion";
+import { Palette, Spacing, Tints } from "@/constants/theme";
+import { uploadStyles } from "./styles";
 
 interface StepDetailsProps {
   fileName: string;
@@ -33,20 +33,20 @@ export function StepDetails({
 
   const inputSize = useMemo(() => {
     if (visibleFieldCount === 1) {
-      return { fontSize: 28, paddingVertical: 18, paddingHorizontal: 18 };
+      return { fontSize: 22, paddingVertical: 16, paddingHorizontal: 16 };
     }
-    return { fontSize: 20, paddingVertical: 14, paddingHorizontal: 14 };
+    return { fontSize: 18, paddingVertical: 12, paddingHorizontal: 14 };
   }, [visibleFieldCount]);
 
   return (
     <Animated.View
       layout={LinearTransition.springify()}
-      style={styles.container}
+      style={uploadStyles.container}
     >
-      <Animated.View entering={FadeInDown.duration(420).springify()}>
-        <ThemedText style={styles.headline}>Tell us about it</ThemedText>
+      <Animated.View entering={reveal()} style={uploadStyles.intro}>
+        <ThemedText type="display">Tell us about it</ThemedText>
         <View style={styles.fileChip}>
-          <ThemedText style={styles.fileChipText} numberOfLines={1}>
+          <ThemedText type="mono" style={styles.fileChipText} numberOfLines={1}>
             {fileName}
           </ThemedText>
         </View>
@@ -54,12 +54,12 @@ export function StepDetails({
 
       <Animated.View
         layout={LinearTransition.springify()}
-        style={styles.fieldBlock}
+        style={uploadStyles.field}
       >
-        <ThemedText style={styles.label}>Title</ThemedText>
+        <ThemedText type="label">Title</ThemedText>
         <TextInput
           style={[
-            styles.input,
+            uploadStyles.input,
             {
               backgroundColor: textInputBackgroundColor,
               fontSize: inputSize.fontSize,
@@ -69,21 +69,23 @@ export function StepDetails({
           ]}
           value={title}
           placeholder="What's your song called?"
-          placeholderTextColor="rgba(0,0,0,0.35)"
+          placeholderTextColor={Palette.muted}
+          selectionColor={Palette.acid}
+          keyboardAppearance="dark"
           onChangeText={onTitleChange}
         />
       </Animated.View>
 
       {showDescription && (
         <Animated.View
-          entering={FadeInDown.duration(380).springify()}
+          entering={reveal()}
           layout={LinearTransition.springify()}
-          style={styles.fieldBlock}
+          style={uploadStyles.field}
         >
-          <ThemedText style={styles.label}>Description</ThemedText>
+          <ThemedText type="label">Description</ThemedText>
           <TextInput
             style={[
-              styles.input,
+              uploadStyles.input,
               styles.multiline,
               {
                 backgroundColor: textInputBackgroundColor,
@@ -94,7 +96,9 @@ export function StepDetails({
             ]}
             value={description}
             placeholder="Tell us about your new tune"
-            placeholderTextColor="rgba(0,0,0,0.35)"
+            placeholderTextColor={Palette.muted}
+            selectionColor={Palette.acid}
+            keyboardAppearance="dark"
             multiline
             onChangeText={onDescriptionChange}
           />
@@ -102,10 +106,10 @@ export function StepDetails({
       )}
 
       {canContinue && (
-        <Animated.View entering={FadeInDown.duration(320).springify()}>
-          <PressableScale onPress={onContinue} style={styles.button}>
-            <ThemedText style={styles.buttonText}>Continue</ThemedText>
-          </PressableScale>
+        <Animated.View entering={reveal()}>
+          <Button onPress={onContinue}>
+            <ButtonText>Continue</ButtonText>
+          </Button>
         </Animated.View>
       )}
     </Animated.View>
@@ -113,55 +117,20 @@ export function StepDetails({
 }
 
 const styles = StyleSheet.create({
-  container: {
-    width: "100%",
-    gap: 16,
-  },
-  headline: {
-    fontSize: 26,
-    fontWeight: "800",
-    textAlign: "center",
-    marginBottom: 8,
-  },
   fileChip: {
-    alignSelf: "center",
+    alignSelf: "flex-start",
     maxWidth: "100%",
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    borderRadius: 20,
-    backgroundColor: "rgba(29,185,84,0.15)",
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    backgroundColor: Tints.acidFaint,
     borderWidth: 1,
-    borderColor: "rgba(29,185,84,0.4)",
+    borderColor: Tints.acidBorder,
   },
   fileChipText: {
-    color: "#1DB954",
-    fontWeight: "600",
-    fontSize: 13,
-  },
-  fieldBlock: {
-    width: "100%",
-  },
-  label: {
-    fontWeight: "600",
-    marginBottom: 6,
-  },
-  input: {
-    borderRadius: 18,
-    color: "#111",
+    color: Palette.acid,
   },
   multiline: {
-    minHeight: 88,
+    minHeight: 96,
     textAlignVertical: "top",
-  },
-  button: {
-    backgroundColor: "#1DB954",
-    paddingVertical: 14,
-    borderRadius: 28,
-    alignItems: "center",
-    marginTop: 4,
-  },
-  buttonText: {
-    fontWeight: "700",
-    fontSize: 16,
   },
 });

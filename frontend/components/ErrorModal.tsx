@@ -1,10 +1,13 @@
 import { ThemedText } from "@/components/themed-text";
-import { PressableScale } from "@/components/upload/PressableScale";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { reveal } from "@/constants/motion";
+import { modalStyles } from "@/components/ui/Surface";
+import { Palette, Spacing, Tints } from "@/constants/theme";
 import { MAX_ERROR_RETRIES } from "@/hooks/use-error-retry";
 import { HttpError } from "@/util/httpError";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Modal, StyleSheet, View } from "react-native";
-import Animated, { BounceInDown, FadeIn } from "react-native-reanimated";
+import Animated from "react-native-reanimated";
 
 interface ErrorModalProps {
   visible: boolean;
@@ -29,33 +32,40 @@ export function ErrorModal({
       transparent
       onRequestClose={canDismiss ? onRetry : () => undefined}
     >
-      <View style={styles.overlay}>
-        <Animated.View entering={BounceInDown} style={styles.card}>
-          <Animated.View entering={FadeIn.delay(80)} style={styles.iconWrap}>
+      <View style={modalStyles.overlay}>
+        <Animated.View
+          entering={reveal()}
+          style={[modalStyles.card, styles.card]}
+        >
+          <View>
             <MaterialCommunityIcons
-              name="alert-circle"
-              size={56}
-              color="#d04646"
+              name="alert-outline"
+              size={36}
+              color={Palette.negative}
             />
-          </Animated.View>
+          </View>
 
-          <ThemedText style={styles.title}>Something went wrong</ThemedText>
+          <ThemedText type="display">Something went wrong</ThemedText>
           {statusCode !== undefined && (
-            <ThemedText style={styles.status}>Status {statusCode}</ThemedText>
+            <ThemedText type="label" style={styles.status}>
+              Status {statusCode}
+            </ThemedText>
           )}
-          <ThemedText style={styles.body}>
+          <ThemedText type="muted">
             {canDismiss
               ? "We couldn't load this page. Close to try again. If this keeps happening, close the app and reopen it."
               : "We couldn't load this page. Close the app and reopen it."}
           </ThemedText>
           {__DEV__ && error?.message ? (
-            <ThemedText style={styles.devMessage}>{error.message}</ThemedText>
+            <ThemedText type="mono" style={styles.devMessage}>
+              {error.message}
+            </ThemedText>
           ) : null}
 
           {canDismiss ? (
-            <PressableScale onPress={onRetry} style={styles.primaryButton}>
-              <ThemedText style={styles.primaryButtonText}>Close</ThemedText>
-            </PressableScale>
+            <Button onPress={onRetry}>
+              <ButtonText>Close</ButtonText>
+            </Button>
           ) : null}
         </Animated.View>
       </View>
@@ -64,61 +74,14 @@ export function ErrorModal({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.72)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
   card: {
-    width: "100%",
-    maxWidth: 400,
-    borderRadius: 20,
-    padding: 24,
-    backgroundColor: "#111",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    alignItems: "center",
-    gap: 12,
-  },
-  iconWrap: {
-    marginBottom: 4,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    textAlign: "center",
+    gap: Spacing.md,
+    borderColor: Tints.negativeBorder,
   },
   status: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: "rgba(255,255,255,0.85)",
-    textAlign: "center",
-  },
-  body: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: "rgba(255,255,255,0.7)",
-    textAlign: "center",
-    marginBottom: 8,
+    color: Palette.negative,
   },
   devMessage: {
-    fontSize: 13,
-    lineHeight: 18,
-    color: "rgba(255,255,255,0.45)",
-    textAlign: "center",
-  },
-  primaryButton: {
-    width: "100%",
-    backgroundColor: "#1DB954",
-    paddingVertical: 14,
-    paddingHorizontal: 24,
-    borderRadius: 28,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    fontWeight: "700",
-    fontSize: 16,
+    color: Palette.muted,
   },
 });

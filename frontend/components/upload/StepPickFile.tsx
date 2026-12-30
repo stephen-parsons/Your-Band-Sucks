@@ -1,12 +1,8 @@
 import { ThemedText } from "@/components/themed-text";
-import { useThemeColor } from "@/hooks/use-theme-color";
 import { Ionicons, MaterialCommunityIcons } from "@expo/vector-icons";
 import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import Animated, {
-  FadeIn,
-  FadeInDown,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -14,7 +10,9 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { ACCEPTED_FORMATS_LABEL, MAX_FILE_SIZE_MB } from "./constants";
-import { PressableScale } from "./PressableScale";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { reveal } from "@/constants/motion";
+import { Palette, Spacing, Tints } from "@/constants/theme";
 
 interface StepPickFileProps {
   picking: boolean;
@@ -22,91 +20,80 @@ interface StepPickFileProps {
 }
 
 export function StepPickFile({ picking, onPickFile }: StepPickFileProps) {
-  const textColor = useThemeColor({}, "text");
   const pulse = useSharedValue(1);
   const glow = useSharedValue(0);
 
   useEffect(() => {
     if (picking) {
-      pulse.value = withRepeat(
-        withSequence(
-          withTiming(1.08, { duration: 520 }),
-          withTiming(1, { duration: 520 }),
+      pulse.set(
+        withRepeat(
+          withSequence(
+            withTiming(1.08, { duration: 520 }),
+            withTiming(1, { duration: 520 }),
+          ),
+          -1,
+          false,
         ),
-        -1,
-        false,
       );
-      glow.value = withRepeat(
-        withSequence(
-          withTiming(1, { duration: 700 }),
-          withTiming(0.25, { duration: 700 }),
+      glow.set(
+        withRepeat(
+          withSequence(
+            withTiming(1, { duration: 700 }),
+            withTiming(0.25, { duration: 700 }),
+          ),
+          -1,
+          false,
         ),
-        -1,
-        false,
       );
       return;
     }
-    pulse.value = withTiming(1, { duration: 200 });
-    glow.value = withTiming(0, { duration: 200 });
+    pulse.set(withTiming(1, { duration: 200 }));
+    glow.set(withTiming(0, { duration: 200 }));
   }, [picking, pulse, glow]);
 
   const iconWrapStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: pulse.value }],
-    backgroundColor: interpolateColor(
-      glow.value,
-      [0, 1],
-      ["rgba(29,185,84,0.12)", "rgba(29,185,84,0.35)"],
-    ),
+    transform: [{ scale: pulse.get() }],
   }));
+
+  const glowStyle = useAnimatedStyle(() => ({ opacity: glow.get() }));
 
   return (
     <View style={styles.container}>
-      <Animated.View entering={FadeInDown.duration(500).springify()}>
-        <ThemedText style={styles.subcopy}>
+      <Animated.View entering={reveal(0)} style={styles.dropZone}>
+        <Animated.View style={[styles.iconWrap, iconWrapStyle]}>
+          <Animated.View style={[styles.glow, glowStyle]} />
+          {picking ? (
+            <ActivityIndicator size="large" color={Palette.acid} />
+          ) : (
+            <MaterialCommunityIcons
+              name="cloud-upload-outline"
+              size={56}
+              color={Palette.acid}
+            />
+          )}
+        </Animated.View>
+
+        <ThemedText type="muted" style={styles.subcopy}>
           Pick an audio file and we&apos;ll walk you through the rest.
         </ThemedText>
-      </Animated.View>
 
-      <Animated.View
-        entering={FadeIn.delay(120).duration(500)}
-        style={[styles.iconWrap, iconWrapStyle, { borderColor: textColor }]}
-      >
-        {picking ? (
-          <ActivityIndicator size="large" color={textColor} />
-        ) : (
-          <MaterialCommunityIcons
-            name="cloud-upload-outline"
-            size={72}
-            color={textColor}
-          />
-        )}
-      </Animated.View>
-
-      <Animated.View entering={FadeInDown.delay(180).duration(450)}>
-        <PressableScale
-          onPress={onPickFile}
-          disabled={picking}
-          style={[styles.button, picking && styles.buttonDisabled]}
-        >
-          <Ionicons name="musical-notes" size={20} color={textColor} />
-          <ThemedText style={[styles.buttonText, { color: textColor }]}>
+        <Button onPress={onPickFile} disabled={picking} style={styles.button}>
+          <Ionicons name="musical-notes" size={16} color={Palette.obsidian} />
+          <ButtonText>
             {picking ? "Reading file..." : "Choose audio file"}
-          </ThemedText>
-        </PressableScale>
+          </ButtonText>
+        </Button>
       </Animated.View>
 
-      <Animated.View
-        entering={FadeIn.delay(260).duration(450)}
-        style={styles.metaBox}
-      >
-        <ThemedText style={styles.metaLabel}>Accepted formats</ThemedText>
-        <ThemedText style={styles.metaValue}>
-          {ACCEPTED_FORMATS_LABEL}
-        </ThemedText>
-        <ThemedText style={[styles.metaLabel, styles.metaSpacing]}>
-          Max file size
-        </ThemedText>
-        <ThemedText style={styles.metaValue}>{MAX_FILE_SIZE_MB} MB</ThemedText>
+      <Animated.View entering={reveal(1)} style={styles.metaBox}>
+        <View style={styles.metaRow}>
+          <ThemedText type="label">Accepted formats</ThemedText>
+          <ThemedText type="mono">{ACCEPTED_FORMATS_LABEL}</ThemedText>
+        </View>
+        <View style={[styles.metaRow, styles.metaDivider]}>
+          <ThemedText type="label">Max file size</ThemedText>
+          <ThemedText type="mono">{MAX_FILE_SIZE_MB} MB</ThemedText>
+        </View>
       </Animated.View>
     </View>
   );
@@ -115,67 +102,47 @@ export function StepPickFile({ picking, onPickFile }: StepPickFileProps) {
 const styles = StyleSheet.create({
   container: {
     width: "100%",
-    alignItems: "center",
-    gap: 20,
+    gap: Spacing.lg,
   },
-  headline: {
-    fontSize: 28,
-    fontWeight: "800",
-    textAlign: "center",
+  dropZone: {
+    alignItems: "center",
+    gap: Spacing.xl,
+    padding: Spacing.xl,
+    backgroundColor: Palette.surface,
+    borderWidth: 1,
+    borderStyle: "dashed",
+    borderColor: Tints.boneFaint,
   },
   subcopy: {
-    marginTop: 8,
-    fontSize: 15,
-    lineHeight: 22,
     textAlign: "center",
-    color: "rgba(255,255,255,0.7)",
   },
   iconWrap: {
-    width: 140,
-    height: 140,
-    borderRadius: 70,
+    width: 112,
+    height: 112,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "rgba(29,185,84,0.45)",
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.obsidian,
+  },
+  glow: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: Tints.acidFlash,
   },
   button: {
-    backgroundColor: "#1DB954",
-    paddingVertical: 14,
-    paddingHorizontal: 28,
-    borderRadius: 28,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 10,
-  },
-  buttonDisabled: {
-    opacity: 0.7,
-  },
-  buttonText: {
-    fontWeight: "700",
-    fontSize: 16,
+    alignSelf: "stretch",
   },
   metaBox: {
-    width: "100%",
-    padding: 16,
-    borderRadius: 16,
-    backgroundColor: "rgba(255,255,255,0.06)",
+    backgroundColor: Palette.surface,
     borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.08)",
+    borderColor: Palette.hairline,
   },
-  metaLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    letterSpacing: 0.4,
-    color: "rgba(255,255,255,0.45)",
-    textTransform: "uppercase",
+  metaRow: {
+    padding: Spacing.lg,
+    gap: Spacing.xs,
   },
-  metaValue: {
-    marginTop: 4,
-    fontSize: 14,
-    color: "rgba(255,255,255,0.9)",
-  },
-  metaSpacing: {
-    marginTop: 12,
+  metaDivider: {
+    borderTopWidth: 1,
+    borderTopColor: Palette.hairline,
   },
 });

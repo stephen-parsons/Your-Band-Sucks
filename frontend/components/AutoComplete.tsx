@@ -1,9 +1,15 @@
+import {
+  FontFamily,
+  FontSize,
+  Palette,
+  Spacing,
+  Tints,
+} from "@/constants/theme";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import Fuse from "fuse.js";
 import React, { useMemo, useState } from "react";
 import {
   FlatList,
-  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -11,7 +17,6 @@ import {
   View,
 } from "react-native";
 import Animated, {
-  Extrapolation,
   FadeIn,
   FadeOut,
   interpolate,
@@ -73,11 +78,11 @@ export default function Autocomplete({
 
   function openDropdown() {
     setOpen(true);
-    progress.value = withTiming(1, { duration: 180 });
+    progress.set(withTiming(1, { duration: 180 }));
   }
 
   function closeDropdown() {
-    progress.value = withTiming(0, { duration: 150 });
+    progress.set(withTiming(0, { duration: 150 }));
     setTimeout(() => setOpen(false), 150);
   }
 
@@ -95,13 +100,8 @@ export default function Autocomplete({
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
-      opacity: progress.value,
-      height: interpolate(
-        progress.value,
-        [0, 1],
-        [0, targetHeight],
-        Extrapolation.CLAMP,
-      ),
+      opacity: progress.get(),
+      transform: [{ translateY: interpolate(progress.get(), [0, 1], [-6, 0]) }],
     };
   });
 
@@ -133,7 +133,9 @@ export default function Autocomplete({
         autoCapitalize="none"
         value={query}
         placeholder={placeholder}
-        placeholderTextColor={"gray"}
+        placeholderTextColor={Palette.muted}
+        selectionColor={Palette.acid}
+        keyboardAppearance="dark"
         style={[styles.input, { backgroundColor: textInputBackgroundColor }]}
         onFocus={openDropdown}
         onBlur={handleBlur}
@@ -150,9 +152,8 @@ export default function Autocomplete({
           entering={FadeIn.duration(160)}
           exiting={FadeOut.duration(120)}
           layout={LinearTransition.duration(180)}
-          style={[styles.dropdown, animatedStyle]}
+          style={[styles.dropdown, { height: targetHeight }, animatedStyle]}
         >
-          <View style={styles.dropdownShadeTop} pointerEvents="none" />
           <FlatList
             data={results}
             keyExtractor={(item) => item}
@@ -165,7 +166,6 @@ export default function Autocomplete({
                 <Pressable
                   style={({ pressed }) => [
                     styles.item,
-                    index % 2 === 1 && styles.itemAlt,
                     pressed && styles.itemPressed,
                   ]}
                   onPress={() => {
@@ -199,87 +199,49 @@ const styles = StyleSheet.create({
     position: "relative",
     width: "100%",
   },
-
   input: {
-    backgroundColor: "white",
-    padding: 12,
-    marginTop: 5,
-    borderRadius: 25,
+    minHeight: 48,
+    padding: Spacing.md,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 16,
+    color: Palette.bone,
   },
-
   dropdown: {
     // In-flow so a long results list pushes Continue down instead of covering it.
     width: "100%",
-    marginTop: 8,
+    marginTop: Spacing.xs,
     borderWidth: 1,
-    borderColor: "rgba(29,185,84,0.35)",
-    borderRadius: 14,
-    backgroundColor: "#1a1a1a",
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.elevated,
     overflow: "hidden",
-    ...Platform.select({
-      ios: {
-        shadowColor: "#1DB954",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.28,
-        shadowRadius: 16,
-      },
-      android: {
-        elevation: 10,
-      },
-      default: {
-        shadowColor: "#1DB954",
-        shadowOffset: { width: 0, height: 8 },
-        shadowOpacity: 0.22,
-        shadowRadius: 14,
-      },
-    }),
   },
-
   list: {
     flexGrow: 0,
   },
-
-  dropdownShadeTop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-    right: 0,
-    height: 1,
-    zIndex: 2,
-    backgroundColor: "rgba(255,255,255,0.18)",
-  },
-
   item: {
-    paddingHorizontal: 14,
-    paddingVertical: 12,
-    minHeight: ROW_HEIGHT,
+    paddingHorizontal: Spacing.md,
+    height: ROW_HEIGHT,
     justifyContent: "center",
-    backgroundColor: "rgba(255,255,255,0.04)",
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: "rgba(255,255,255,0.08)",
+    borderBottomWidth: 1,
+    borderBottomColor: Palette.hairline,
   },
-
-  itemAlt: {
-    backgroundColor: "rgba(29,185,84,0.08)",
-  },
-
   itemPressed: {
-    backgroundColor: "rgba(29,185,84,0.22)",
+    backgroundColor: Tints.acidFaint,
   },
-
   itemText: {
-    color: "#f2f2f2",
-    fontSize: 15,
+    fontFamily: FontFamily.sans.regular,
+    color: Palette.bone,
+    fontSize: FontSize.md,
   },
-
   addNewText: {
-    color: "#1DB954",
-    fontWeight: "700",
-    fontSize: 15,
+    fontFamily: FontFamily.mono.semibold,
+    color: Palette.acid,
+    fontSize: FontSize.sm,
   },
-
   highlight: {
-    fontWeight: "700",
-    color: "#1DB954",
+    fontFamily: FontFamily.sans.bold,
+    color: Palette.acid,
   },
 });

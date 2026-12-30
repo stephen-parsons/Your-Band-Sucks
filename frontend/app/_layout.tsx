@@ -1,8 +1,4 @@
-import {
-    DarkTheme,
-    DefaultTheme,
-    ThemeProvider,
-} from "@react-navigation/native";
+import { ThemeProvider } from "@react-navigation/native";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
@@ -10,11 +6,11 @@ import "react-native-reanimated";
 import { LikeNotificationBanner } from "@/components/LikeNotificationBanner";
 import { PostContextProvider } from "@/components/PostProvider";
 import { WebSocketProvider } from "@/components/WebSocketProvider";
-import { useColorScheme } from "@/hooks/use-color-scheme";
+import { amplifyTheme, navigationTheme } from "@/constants/appThemes";
+import { Palette } from "@/constants/theme";
 import {
-    ThemeProvider as AmplifyThemeProvider,
-    Authenticator,
-    defaultDarkModeOverride,
+  ThemeProvider as AmplifyThemeProvider,
+  Authenticator,
 } from "@aws-amplify/ui-react-native";
 import { Amplify } from "aws-amplify";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -72,27 +68,21 @@ export const unstable_settings = {
 
 Appearance.setColorScheme("dark");
 
-export default function RootLayout() {
-  const colorScheme = useColorScheme();
+const rootStyle = { flex: 1, backgroundColor: Palette.obsidian };
 
+export default function RootLayout() {
   return (
-    <ThemeProvider value={colorScheme === "dark" ? DarkTheme : DefaultTheme}>
-      <GestureHandlerRootView>
+    <ThemeProvider value={navigationTheme}>
+      <GestureHandlerRootView style={rootStyle}>
         <SafeAreaProvider>
           <PageLoader>
-            <AmplifyThemeProvider
-              colorMode={colorScheme}
-              theme={{ overrides: [defaultDarkModeOverride] }}
-            >
+            <AmplifyThemeProvider colorMode="dark" theme={amplifyTheme}>
               <Authenticator.Provider>
                 <Authenticator
                   loginMechanisms={["email", "username"]}
                   signUpAttributes={["email", "name"]}
                   Container={(props) => (
-                    <Authenticator.Container
-                      {...props}
-                      style={{ backgroundColor: "black" }}
-                    />
+                    <Authenticator.Container {...props} style={rootStyle} />
                   )}
                   components={{
                     SignIn: SignIn,
@@ -117,7 +107,7 @@ export default function RootLayout() {
             </AmplifyThemeProvider>
           </PageLoader>
         </SafeAreaProvider>
-        <StatusBar style="auto" />
+        <StatusBar style="light" />
       </GestureHandlerRootView>
     </ThemeProvider>
   );

@@ -1,8 +1,11 @@
 import { ThemedText } from "@/components/themed-text";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Modal, StyleSheet, View } from "react-native";
-import Animated, { BounceInDown, FadeIn } from "react-native-reanimated";
-import { PressableScale } from "./PressableScale";
+import Animated from "react-native-reanimated";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { reveal } from "@/constants/motion";
+import { modalStyles } from "@/components/ui/Surface";
+import { Palette, Spacing } from "@/constants/theme";
 import { UploadOutcome } from "./constants";
 
 interface UploadResultModalProps {
@@ -30,20 +33,20 @@ export function UploadResultModal({
       transparent
       onRequestClose={isSuccess ? onCloseSuccess : onDismissError}
     >
-      <View style={styles.overlay}>
-        <Animated.View entering={BounceInDown} style={styles.card}>
-          <Animated.View entering={FadeIn.delay(80)} style={styles.iconWrap}>
+      <View style={modalStyles.overlay}>
+        <Animated.View entering={reveal()} style={modalStyles.card}>
+          <View>
             <MaterialCommunityIcons
-              name={isSuccess ? "check-circle" : "alert-circle"}
-              size={56}
-              color={isSuccess ? "#1DB954" : "#d04646"}
+              name={isSuccess ? "check" : "alert-outline"}
+              size={36}
+              color={isSuccess ? Palette.acid : Palette.negative}
             />
-          </Animated.View>
+          </View>
 
-          <ThemedText style={styles.title}>
+          <ThemedText type="display">
             {isSuccess ? "Upload successful!" : "Something went wrong"}
           </ThemedText>
-          <ThemedText style={styles.body}>
+          <ThemedText type="muted">
             {isSuccess
               ? "Your track is live. Head to your profile to see it in Recently uploaded."
               : errorMessage ||
@@ -51,29 +54,17 @@ export function UploadResultModal({
           </ThemedText>
 
           {isSuccess ? (
-            <PressableScale
-              onPress={onCloseSuccess}
-              style={styles.primaryButton}
-            >
-              <ThemedText style={styles.primaryButtonText}>
-                View on Profile
-              </ThemedText>
-            </PressableScale>
+            <Button onPress={onCloseSuccess}>
+              <ButtonText>View on Profile</ButtonText>
+            </Button>
           ) : (
             <View style={styles.errorActions}>
-              <PressableScale onPress={onRestart} style={styles.primaryButton}>
-                <ThemedText style={styles.primaryButtonText}>
-                  Start over
-                </ThemedText>
-              </PressableScale>
-              <PressableScale
-                onPress={onDismissError}
-                style={styles.secondaryButton}
-              >
-                <ThemedText style={styles.secondaryButtonText}>
-                  Stay here
-                </ThemedText>
-              </PressableScale>
+              <Button onPress={onRestart}>
+                <ButtonText>Start over</ButtonText>
+              </Button>
+              <Button onPress={onDismissError} variant="secondary">
+                <ButtonText>Stay here</ButtonText>
+              </Button>
             </View>
           )}
         </Animated.View>
@@ -83,66 +74,7 @@ export function UploadResultModal({
 }
 
 const styles = StyleSheet.create({
-  overlay: {
-    flex: 1,
-    backgroundColor: "rgba(0,0,0,0.72)",
-    justifyContent: "center",
-    alignItems: "center",
-    padding: 24,
-  },
-  card: {
-    width: "100%",
-    maxWidth: 400,
-    borderRadius: 20,
-    padding: 24,
-    backgroundColor: "#111",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.12)",
-    alignItems: "center",
-    gap: 12,
-  },
-  iconWrap: {
-    marginBottom: 4,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
-    color: "#fff",
-    textAlign: "center",
-  },
-  body: {
-    fontSize: 15,
-    lineHeight: 22,
-    color: "rgba(255,255,255,0.7)",
-    textAlign: "center",
-    marginBottom: 8,
-  },
-  primaryButton: {
-    width: "100%",
-    backgroundColor: "#1DB954",
-    paddingVertical: 14,
-    borderRadius: 28,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    fontWeight: "700",
-    color: "#000",
-    fontSize: 16,
-  },
-  secondaryButton: {
-    width: "100%",
-    paddingVertical: 12,
-    borderRadius: 28,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: "rgba(255,255,255,0.25)",
-  },
-  secondaryButtonText: {
-    fontWeight: "600",
-    color: "#fff",
-  },
   errorActions: {
-    width: "100%",
-    gap: 10,
+    gap: Spacing.sm,
   },
 });

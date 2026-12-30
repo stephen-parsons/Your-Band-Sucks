@@ -1,23 +1,33 @@
+import { ThemedText } from "@/components/themed-text";
+import { RevealEasing } from "@/constants/motion";
+import {
+  FontFamily,
+  FontSize,
+  Motion,
+  Palette,
+  Radius,
+  Spacing,
+} from "@/constants/theme";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import React, { memo, useEffect, useState } from "react";
 import {
   Platform,
+  Pressable,
   StyleSheet,
-  Text,
   TextInput,
   TextInputProps,
-  TouchableOpacity,
+  type TextStyle,
   View,
 } from "react-native";
 import Animated, {
   interpolate,
-  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   withTiming,
 } from "react-native-reanimated";
+
+const TIMING = { duration: Motion.base, easing: RevealEasing };
 
 const AnimatedTextInput = ({
   label,
@@ -40,66 +50,58 @@ const AnimatedTextInput = ({
   const [showPassword, setShowPassword] = useState(false);
 
   const animation = useSharedValue(value ? 1 : 0);
+  const focus = useSharedValue(0);
 
   useEffect(() => {
-    animation.value = withTiming(isFocused || value ? 1 : 0, { duration: 200 });
-  }, [value, isFocused]);
+    animation.set(withTiming(isFocused || value ? 1 : 0, TIMING));
+    focus.set(withTiming(isFocused ? 1 : 0, TIMING));
+  }, [value, isFocused, animation, focus]);
 
-  const labelStyle = useAnimatedStyle(() => {
-    const translateY = interpolate(animation.value, [0, 1], [0, -32]);
-    const fontSize = interpolate(animation.value, [0, 1], [16, 12]);
-    const color = interpolateColor(
-      animation.value,
-      [0, 1],
-      ["#999", error ? "#FF3B30" : "#007AFF"],
-    );
+  const labelStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateY: interpolate(animation.get(), [0, 1], [0, -13]) },
+      { scale: interpolate(animation.get(), [0, 1], [1, 0.8]) },
+    ],
+  }));
 
-    return {
-      transform: [{ translateY }],
-      fontSize,
-      color,
-    };
-  });
-
-  const containerStyle = useAnimatedStyle(() => {
-    const borderColor = interpolateColor(
-      animation.value,
-      [0, 1],
-      [error ? "#FF3B30" : "#E0E0E0", error ? "#FF3B30" : "#007AFF"],
-    );
-
-    const scale = withSpring(isFocused ? 1.01 : 1);
-
-    return {
-      borderColor,
-      borderWidth: isFocused ? 2 : 1,
-      transform: [{ scale }],
-    };
-  });
+  const focusStyle = useAnimatedStyle(() => ({ opacity: focus.get() }));
 
   return (
     <View style={styles.wrapper}>
-      <Animated.View
+      <View
         style={[
           styles.inputContainer,
-          containerStyle,
           { backgroundColor: textInputBackgroundColor },
+          error ? styles.inputContainerError : null,
         ]}
       >
+        {error ? null : (
+          <Animated.View
+            pointerEvents="none"
+            style={[styles.focusBorder, focusStyle]}
+          />
+        )}
+
         {/* Floating Label */}
-        <View style={styles.labelPointerEvents} pointerEvents="none">
-          <Animated.Text style={[styles.label, labelStyle]}>
-            {label}
-          </Animated.Text>
-        </View>
+        <Animated.Text
+          pointerEvents="none"
+          numberOfLines={1}
+          style={[
+            styles.label,
+            isFocused ? styles.labelFocused : null,
+            error ? styles.labelError : null,
+            labelStyle,
+          ]}
+        >
+          {label}
+        </Animated.Text>
 
         <View style={styles.innerRow}>
           <TextInput
-            style={[
-              styles.input,
-              isPassword && { marginRight: 40 },
-              Platform.OS === "web" && { outlineStyle: "none" as any },
-            ]}
+            style={[styles.input, Platform.OS === "web" ? webInputStyle : null]}
+            accessibilityLabel={label}
+            selectionColor={Palette.acid}
+            keyboardAppearance="dark"
             onFocus={() => setIsFocused(true)}
             onBlur={() => setIsFocused(false)}
             value={value}
@@ -109,87 +111,100 @@ const AnimatedTextInput = ({
             {...props}
           />
 
-          {isPassword && (
-            <TouchableOpacity
-              onPress={() => setShowPassword(!showPassword)}
+          {isPassword ? (
+            <Pressable
+              onPress={() => setShowPassword((prev) => !prev)}
               style={styles.iconContainer}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel={
+                showPassword ? "Hide password" : "Show password"
+              }
             >
-              {showPassword ? (
-                <MaterialCommunityIcons
-                  name="eye-off"
-                  size={20}
-                  color={isFocused ? "#007AFF" : "#999"}
-                />
-              ) : (
-                <MaterialCommunityIcons
-                  name="eye"
-                  size={20}
-                  color={isFocused ? "#007AFF" : "#999"}
-                />
-              )}
-            </TouchableOpacity>
-          )}
+              <MaterialCommunityIcons
+                name={showPassword ? "eye-off" : "eye"}
+                size={20}
+                color={isFocused ? Palette.acid : Palette.muted}
+              />
+            </Pressable>
+          ) : null}
         </View>
-      </Animated.View>
+      </View>
 
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {error ? <ThemedText style={styles.errorText}>{error}</ThemedText> : null}
     </View>
   );
 };
 
+const webInputStyle = { outlineStyle: "none" } as unknown as TextStyle;
+
 const styles = StyleSheet.create({
   wrapper: {
-    marginVertical: 14,
     width: "100%",
+    gap: Spacing.xs,
   },
   inputContainer: {
-    padding: 8,
-    marginTop: 5,
-    borderRadius: 25,
+    height: 56,
+    paddingHorizontal: Spacing.md,
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    borderRadius: Radius.none,
     justifyContent: "center",
-    shadowColor: "#000",
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
-    elevation: 2,
+  },
+  inputContainerError: {
+    borderColor: Palette.negative,
+  },
+  focusBorder: {
+    position: "absolute",
+    top: -1,
+    right: -1,
+    bottom: -1,
+    left: -1,
+    borderWidth: 1,
+    borderColor: Palette.acid,
   },
   innerRow: {
     flexDirection: "row",
     alignItems: "center",
-    width: "100%",
-  },
-  labelPointerEvents: {
-    position: "absolute",
-    left: 12,
-    top: "50%",
-    marginTop: -10,
-    zIndex: 1,
+    flex: 1,
+    gap: Spacing.sm,
   },
   label: {
-    fontWeight: "500",
+    position: "absolute",
+    left: Spacing.md,
+    right: 44,
+    fontFamily: FontFamily.mono.medium,
+    fontSize: FontSize.sm,
+    lineHeight: 18,
+    letterSpacing: 1,
+    textTransform: "uppercase",
+    color: Palette.muted,
+    transformOrigin: "left center",
+  },
+  labelFocused: {
+    color: Palette.acid,
+  },
+  labelError: {
+    color: Palette.negative,
   },
   input: {
     flex: 1,
-    fontSize: 16,
-    color: "#000",
     height: "100%",
-    padding: 8,
-    zIndex: 2,
+    fontFamily: FontFamily.sans.regular,
+    fontSize: 16,
+    color: Palette.bone,
+    paddingTop: 20,
+    paddingBottom: 4,
+    paddingHorizontal: 0,
   },
   iconContainer: {
-    position: "absolute",
-    right: 0,
     height: "100%",
     justifyContent: "center",
-    paddingLeft: 10,
   },
   errorText: {
-    color: "#FF3B30",
-    fontSize: 12,
-    marginTop: 6,
-    marginLeft: 4,
-    fontWeight: "500",
+    color: Palette.negative,
+    fontSize: FontSize.sm,
+    lineHeight: 18,
   },
 });
 

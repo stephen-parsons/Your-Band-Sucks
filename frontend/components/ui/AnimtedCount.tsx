@@ -1,46 +1,60 @@
 /* ---------------- COUNT ANIMATION ---------------- */
 
+import { ThemedText } from "@/components/themed-text";
+import { Palette } from "@/constants/theme";
 import { useEffect, useState } from "react";
-import { StyleSheet, Text } from "react-native";
+import { StyleSheet, type StyleProp, type TextStyle } from "react-native";
 import {
   runOnJS,
-  useDerivedValue,
+  useAnimatedReaction,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 
-export const AnimatedCount = ({ value }: { value: number }) => {
+interface AnimatedCountProps {
+  value: number;
+  style?: StyleProp<TextStyle>;
+}
+
+export const AnimatedCount = ({ value, style }: AnimatedCountProps) => {
   const animated = useSharedValue(0);
-
-  useEffect(() => {
-    animated.value = withTiming(value, { duration: 600 });
-  }, [value]);
-
   const [display, setDisplay] = useState(0);
 
-  useDerivedValue(() => {
-    runOnJS(setDisplay)(Math.round(animated.value));
-  });
+  useEffect(() => {
+    animated.set(withTiming(value, { duration: 600 }));
+  }, [value, animated]);
+
+  useAnimatedReaction(
+    () => Math.round(animated.get()),
+    (next, previous) => {
+      if (next !== previous) runOnJS(setDisplay)(next);
+    },
+  );
 
   return (
-    <Text style={[styles.count, value < 0 ? styles.negative : styles.positive]}>
+    <ThemedText
+      type="mono"
+      weight="semibold"
+      style={[
+        styles.count,
+        value < 0 ? styles.negative : styles.positive,
+        style,
+      ]}
+    >
       {display}
-    </Text>
+    </ThemedText>
   );
 };
+
 const styles = StyleSheet.create({
   positive: {
-    color: "green",
+    color: Palette.positive,
   },
-
   negative: {
-    color: "red",
+    color: Palette.negative,
   },
-
   count: {
-    width: 60,
-    textAlign: "center",
-    padding: 6,
-    fontWeight: "bold",
+    minWidth: 44,
+    textAlign: "right",
   },
 });
