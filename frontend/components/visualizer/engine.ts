@@ -258,6 +258,8 @@ export function createVisualizerEngine(): VisualizerEngine {
   };
 
   const step = (analyser: AnalyserNode | null, delta: number): boolean => {
+    // The analyser is shared, so another post may have reconfigured it.
+    if (!analyser) configured = null;
     if (analyser && analyser !== configured) {
       configureAnalyser(analyser, mode);
       configured = analyser;

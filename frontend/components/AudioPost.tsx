@@ -1,16 +1,18 @@
 import { FontSize, Palette, Spacing } from "@/constants/theme";
+import { usePostPlayback } from "@/hooks/use-post-playback";
 import { useVotePrompt, VotePromptConfig } from "@/hooks/use-vote-prompt";
 import { Post } from "@/service/posts";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { Link, useIsFocused } from "@react-navigation/native";
+import { Link } from "@react-navigation/native";
 import { Image } from "expo-image";
 import React, {
   memo,
   useCallback,
   useEffect,
   useMemo,
-  useRef,
   useState,
+  type ComponentProps,
+  type ReactElement,
 } from "react";
 import { LayoutChangeEvent, StyleSheet, View } from "react-native";
 import {
@@ -19,19 +21,23 @@ import {
   PanGesture,
 } from "react-native-gesture-handler";
 import Animated, {
+  cancelAnimation,
+  Easing,
   useAnimatedStyle,
+  useDerivedValue,
+  useReducedMotion,
   useSharedValue,
+  withRepeat,
   withSpring,
+  withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import AudioProvider, {
-  ON_POSITION_CHANGED_INTERVAL,
-} from "../audio/AudioManager";
+import { AudioPostPlayer, type PlaybackStatus } from "./audio/AudioPostPlayer";
 import AudioVisualizer from "./AudioVisualizer";
 import { FeedbackSheet } from "./feedback/FeedbackSheet";
 import S3Image from "./S3Image";
 import { ThemedText } from "./themed-text";
-import { Button, ButtonForeground, ButtonText } from "./ui/Button";
+import { Button, ButtonForeground } from "./ui/Button";
 import { LikeBar } from "./ui/LikeButton";
 import {
   useVotePromptScale,
@@ -40,8 +46,76 @@ import {
 
 const THUMB_SIZE = 12; // same as in styles
 
-function withBoundary(val: number, end: number, start: number = 0) {
+interface PlayControl {
+  label: string;
+  icon: ComponentProps<typeof MaterialCommunityIcons>["name"];
+}
+
+const PLAY_CONTROLS: Record<PlaybackStatus, PlayControl> = {
+  idle: { label: "Play", icon: "play" },
+  loading: { label: "Loading", icon: "loading" },
+  playing: { label: "Pause", icon: "pause" },
+  paused: { label: "Play", icon: "play" },
+  buffering: { label: "Buffering", icon: "loading" },
+  error: { label: "Retry", icon: "refresh" },
+};
+
+const PLAY_ICON_SIZE = 22;
+
+const LOADER_SPIN_MS = 800;
+
+function isLoaderStatus(status: PlaybackStatus): boolean {
+  return status === "loading" || status === "buffering";
+}
+
+function LoaderIcon({ color }: { color: string }): ReactElement {
+  const reducedMotion = useReducedMotion();
+  const rotation = useSharedValue(0);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      rotation.set(0);
+      return;
+    }
+    rotation.set(0);
+    rotation.set(
+      withRepeat(
+        withTiming(360, { duration: LOADER_SPIN_MS, easing: Easing.linear }),
+        -1,
+        false,
+      ),
+    );
+    return () => {
+      cancelAnimation(rotation);
+    };
+  }, [reducedMotion, rotation]);
+
+  const spinStyle = useAnimatedStyle(() => ({
+    transform: [{ rotate: `${rotation.get()}deg` }],
+  }));
+
+  return (
+    <Animated.View style={spinStyle}>
+      <MaterialCommunityIcons
+        name="loading"
+        size={PLAY_ICON_SIZE}
+        color={color}
+      />
+    </Animated.View>
+  );
+}
+
+function withBoundary(val: number, end: number, start: number = 0): number {
+  "worklet";
   return val > end ? end : val < start ? start : val;
+}
+
+/** Converts seconds into `m:ss`. */
+function formatTime(seconds: number): string {
+  if (!seconds) return "0:00";
+  const minutes = Math.floor(seconds / 60);
+  const secs = Math.floor(seconds % 60);
+  return `${minutes}:${secs < 10 ? "0" : ""}${secs}`;
 }
 
 interface AudioPostProps extends Post {
@@ -62,11 +136,25 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   likeDisabled = false,
   pageHeight,
 }) => {
-  const [isPlaying, setIsPlaying] = useState(false);
-  const [isLoadingAudio, setIsLoadingAudio] = useState(false);
-  const [positionText, setPositionText] = useState(0);
-  const [durationText, setDurationText] = useState(0);
-  const isFocused = useIsFocused();
+  const {
+    session,
+    status,
+    duration,
+    elapsed,
+    position,
+    durationValue,
+    isSeeking,
+    playerRef,
+    toggle,
+    beginSeek,
+    seek,
+    onStatusChange,
+    onDurationChange,
+    onPositionChange,
+    onError,
+  } = usePostPlayback(id);
+  const control = PLAY_CONTROLS[status];
+  const canSeek = session !== null && duration > 0;
   const [hasVoted, setHasVoted] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
 
@@ -81,18 +169,12 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
 
   const onVote = useCallback((): void => setHasVoted(true), []);
 
-  /**
-   * Audio player progress expressed as a decimal value between 0-1
-   *
-   * Multiply by 100 to express as a percentage between 1-100
-   **/
-  const progress = useSharedValue(0);
+  /** Playback progress between 0 and 1. */
+  const progress = useDerivedValue(() => {
+    const total = durationValue.get();
+    return total > 0 ? withBoundary(position.get() / total, 1) : 0;
+  });
   const thumbScale = useSharedValue(1);
-
-  /**
-   * Current player position - should be kept in sync with `progress`.
-   */
-  const position = useSharedValue(0);
 
   /** Measured width of the progress track. */
   const trackWidth = useSharedValue(0);
@@ -104,87 +186,39 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
     [trackWidth],
   );
 
-  /**
-   * Callback for updating the position of various ui elements related to audio tracking.
-   * Resets the song to the beginning if it finishes playing.
-   */
-  const updateValues = (newPosition: number) => {
-    if (typeof newPosition !== "number") return;
-    const durationValue = AudioProvider.audioBuffer?.buffer?.duration || 0;
-    position.set(newPosition);
-    progress.set(
-      durationValue > 0 ? withBoundary(newPosition / durationValue, 1) : 0,
-    );
-    setPositionText(newPosition);
-
-    /**
-     * Check if at the end of the buffer.
-     * The final onPositionChangedCallback won't fire within the last interval.
-     * Use seconds instead of milliseconds.ß
-     */
-    const isNearEnd =
-      durationValue > 0 &&
-      durationValue - newPosition < ON_POSITION_CHANGED_INTERVAL / 1000;
-    if (isNearEnd) {
-      onEndCallback();
-    }
-  };
-
-  /**
-   * Callback that fires when the song is finished.
-   */
-  const onEndCallback = useCallback(() => {
-    AudioProvider.stop();
-    updateValues(0);
-    setPositionText(0);
-    setIsPlaying(false);
-  }, []);
-
-  /**
-   * Callback for seeking to new position in the song.
-   * Updates both `AudioProvider` state and ui elements together.
-   * Relies on `progress` shared value for seeking.
-   */
-  const seekToPosition = useCallback(() => {
-    const newTime =
-      progress.get() * (AudioProvider.audioBuffer?.buffer.duration || 0);
-    updateValues(newTime);
-    AudioProvider.resume(id, newTime);
-    setIsPlaying(true);
-  }, []);
-
-  /**
-   * Pan gesture for handling seking. On start, pause the player.
-   * Get the new seeking position `onUpdate` and update `sharedValues`.
-   * Seek to new position by updating the AudioProvider and ui elements on end.
-   * Must run on JS thread to handle audio management.
-   */
   const panGesture = useMemo(
     (): PanGesture =>
       Gesture.Pan()
+        .enabled(canSeek)
         .onStart(() => {
-          AudioProvider.pause();
-          setIsPlaying(false);
+          isSeeking.set(true);
           thumbScale.set(withSpring(1.4));
+          scheduleOnRN(beginSeek);
         })
         .onUpdate((event) => {
           // `event.x` is relative to the track itself.
           const measuredWidth = trackWidth.get();
           if (measuredWidth <= 0) return;
-          progress.set(withBoundary(event.x / measuredWidth, 1));
+          position.set(
+            withBoundary(event.x / measuredWidth, 1) * durationValue.get(),
+          );
         })
-        .onEnd(() => {
+        .onFinalize(() => {
+          if (!isSeeking.get()) return;
+          isSeeking.set(false);
           thumbScale.set(withSpring(1));
-          //Reset the player when new progress is begining or ending of song
-          if (progress.get() === 1 || progress.get() === 0) {
-            onEndCallback();
-            return;
-          }
-          //Seek to new timestamp of song
-          seekToPosition();
-        })
-        .runOnJS(true),
-    [progress, thumbScale, trackWidth, onEndCallback, seekToPosition],
+          scheduleOnRN(seek, position.get());
+        }),
+    [
+      canSeek,
+      isSeeking,
+      thumbScale,
+      beginSeek,
+      trackWidth,
+      position,
+      durationValue,
+      seek,
+    ],
   );
 
   const promptGesture = useMemo((): PanGesture => {
@@ -199,50 +233,6 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
       });
   }, [isPromptEnabled, isFeedbackOpen, panGesture, triggerPrompt]);
 
-  //Auto pause if screen unfocused
-  useEffect(() => {
-    if (!isFocused && isPlaying) {
-      AudioProvider.pause();
-      setIsPlaying(false);
-    }
-  }, [isFocused, isPlaying]);
-
-  const pause = useCallback(() => {
-    AudioProvider.pause();
-    setIsPlaying(false);
-  }, []);
-
-  const isMountedRef = useRef<boolean>(true);
-  useEffect(() => {
-    isMountedRef.current = true;
-    return () => {
-      isMountedRef.current = false;
-    };
-  }, []);
-
-  const play = useCallback(async () => {
-    //initialize new node if current `playerNode` does not match by id
-    if (AudioProvider.playerNode?.id !== id) {
-      setIsLoadingAudio(true);
-      await AudioProvider.setActivePlayer(id, url, updateValues);
-      // The post may have been removed (e.g. by a feed refresh) while loading.
-      if (!isMountedRef.current) return;
-      AudioProvider.start(id);
-      setDurationText(AudioProvider.audioBuffer?.buffer.duration || 0);
-      //otherwise just resume the current player
-    } else AudioProvider.resume(id);
-    setIsPlaying(true);
-    setIsLoadingAudio(false);
-  }, []);
-
-  const handlePlayPause = useCallback(async () => {
-    if (isPlaying) {
-      pause();
-    } else {
-      await play();
-    }
-  }, [isPlaying]);
-
   const thumbStyle = useAnimatedStyle(() => ({
     transform: [
       { translateX: progress.get() * trackWidth.get() - THUMB_SIZE / 2 },
@@ -254,18 +244,6 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
     transform: [{ scaleX: progress.get() }],
   }));
 
-  /**
-   * Converts a number in seconds into a string of format `mm:ss`
-   * @param seconds integer number
-   * @returns `mm:ss` time format string
-   */
-  const formatTime = (seconds?: number) => {
-    if (!seconds) return "0:00";
-    const minutes = Math.floor(seconds / 60);
-    const secs = Math.floor(seconds % 60);
-    return `${minutes}:${secs < 10 ? "0" : ""}${secs}`;
-  };
-
   return (
     <GestureDetector gesture={promptGesture}>
       <View
@@ -275,6 +253,17 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
           pageHeight ? { height: pageHeight } : styles.fill,
         ]}
       >
+        {session ? (
+          <AudioPostPlayer
+            ref={playerRef}
+            session={session}
+            url={url}
+            onStatusChange={onStatusChange}
+            onDurationChange={onDurationChange}
+            onPositionChange={onPositionChange}
+            onError={onError}
+          />
+        ) : null}
         <View style={styles.header}>
           {avatar ? <S3Image source={avatar} style={styles.avatar} /> : null}
           <View style={styles.headerText}>
@@ -295,28 +284,40 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
           />
         ) : (
           <View style={styles.visualizer}>
-            <AudioVisualizer isPlaying={isPlaying} id={id} />
+            <AudioVisualizer
+              isPlaying={status === "playing" || status === "buffering"}
+              analyser={session?.graph.analyser ?? null}
+            />
           </View>
         )}
 
         <View style={styles.body}>
           <View style={styles.actions}>
             <Animated.View style={[styles.playAction, promptScaleStyle]}>
-              <Button onPress={handlePlayPause}>
+              <Button
+                onPress={toggle}
+                accessibilityLabel={
+                  status === "error"
+                    ? "Audio failed to load. Retry"
+                    : control.label
+                }
+                accessibilityState={{ busy: isLoaderStatus(status) }}
+              >
                 {isPromptEnabled ? (
                   <VotePromptHighlight
                     intensity={promptIntensity}
                     variant="play"
                   />
                 ) : null}
-                <MaterialCommunityIcons
-                  name={isLoadingAudio ? "loading" : isPlaying ? "pause" : "play"}
-                  size={18}
-                  color={ButtonForeground.primary}
-                />
-                <ButtonText>
-                  {isLoadingAudio ? "Loading..." : isPlaying ? "Pause" : "Play"}
-                </ButtonText>
+                {isLoaderStatus(status) ? (
+                  <LoaderIcon color={ButtonForeground.primary} />
+                ) : (
+                  <MaterialCommunityIcons
+                    name={control.icon}
+                    size={PLAY_ICON_SIZE}
+                    color={ButtonForeground.primary}
+                  />
+                )}
               </Button>
             </Animated.View>
             <Button
@@ -326,16 +327,15 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
             >
               <MaterialCommunityIcons
                 name="message-text-outline"
-                size={18}
+                size={PLAY_ICON_SIZE}
                 color={ButtonForeground.secondary}
               />
-              <ButtonText>Feedback</ButtonText>
             </Button>
           </View>
 
           <View style={styles.progressContainer}>
             <ThemedText type="mono" style={styles.time}>
-              {formatTime(positionText)}
+              {formatTime(elapsed)}
             </ThemedText>
 
             <GestureDetector gesture={panGesture}>
@@ -351,7 +351,7 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
             </GestureDetector>
 
             <ThemedText type="mono" style={[styles.time, styles.timeEnd]}>
-              {formatTime(durationText)}
+              {formatTime(duration)}
             </ThemedText>
           </View>
 

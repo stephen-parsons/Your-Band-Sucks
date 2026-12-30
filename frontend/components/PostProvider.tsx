@@ -10,7 +10,6 @@ import {
     useRef,
     useState,
 } from "react";
-import AudioProvider from "../audio/AudioManager";
 
 export type RefreshFeedResult =
   | { status: "refreshed"; posts: Posts }
@@ -115,21 +114,6 @@ export function PostContextProvider({ children }: PropsWithChildren) {
       void fetchFeed();
     }
   }, [posts, isAuthenticated, fetchFeed, error]);
-
-  useEffect(() => {
-    //pre-load audio buffers in order
-    try {
-      if (posts) {
-        posts?.forEach(async (post) => {
-          if (!AudioProvider.hasAudioBuffer(post.id)) {
-            await AudioProvider.preloadAudioBuffer(post.id, post.url);
-          }
-        });
-      }
-    } catch (e: any) {
-      console.error("Couldn't pre-load audio buffers: ", e.message);
-    }
-  }, [posts]);
 
   return (
     <PostContext.Provider

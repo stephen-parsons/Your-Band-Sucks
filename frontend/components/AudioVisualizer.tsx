@@ -13,12 +13,12 @@ import React, {
   type ReactElement,
 } from "react";
 import { StyleSheet, View, type LayoutChangeEvent } from "react-native";
+import type { AnalyserNode } from "react-native-audio-api";
 import {
   useDerivedValue,
   useReducedMotion,
   useSharedValue,
 } from "react-native-reanimated";
-import { getAnalyser } from "./visualizer/analyser";
 import type { VisualizerMode } from "./visualizer/config";
 import { drawBars, drawOrbit, drawWave } from "./visualizer/draw";
 import {
@@ -30,7 +30,7 @@ import { VisualizerSwitcher } from "./visualizer/VisualizerSwitcher";
 
 interface AudioVisualizerProps {
   isPlaying: boolean;
-  id: number;
+  analyser: AnalyserNode | null;
 }
 
 interface VisualizerFrame {
@@ -46,7 +46,7 @@ interface EngineState {
 
 export default function AudioVisualizer({
   isPlaying,
-  id,
+  analyser,
 }: AudioVisualizerProps): ReactElement {
   const mode = useVisualizerMode();
   const reducedMotion = useReducedMotion();
@@ -82,10 +82,10 @@ export default function AudioVisualizer({
     let last = performance.now();
 
     const tick = (now: number): void => {
-      const analyser = isPlaying ? getAnalyser(id) : null;
-      const running = current.engine.step(analyser, (now - last) / 1000);
+      const input = isPlaying ? analyser : null;
+      const running = current.engine.step(input, (now - last) / 1000);
       last = now;
-      if (mode !== "wave" || analyser) {
+      if (mode !== "wave" || input) {
         frame.set({ mode, data: current.engine.frame() });
       }
       current.active = running;
@@ -94,7 +94,7 @@ export default function AudioVisualizer({
 
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [isPlaying, id, mode, reducedMotion, frame]);
+  }, [isPlaying, analyser, mode, reducedMotion, frame]);
 
   const picture = useDerivedValue<SkPicture>(() => {
     const { width, height } = size.get();

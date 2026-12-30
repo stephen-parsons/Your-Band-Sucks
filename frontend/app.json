@@ -54,7 +54,12 @@
           ]
         }
       ],
-      "react-native-audio-api"
+      [
+        "react-native-audio-api",
+        {
+          "enableFFmpeg": true
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

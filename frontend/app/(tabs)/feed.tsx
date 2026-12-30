@@ -1,4 +1,4 @@
-import AudioProvider from "@/audio/AudioManager";
+import { useAudioEngine } from "@/audio/AudioEngineProvider";
 import { AudioPost } from "@/components/AudioPost";
 import { ErrorModal } from "@/components/ErrorModal";
 import { usePostContext } from "@/components/PostProvider";
@@ -33,6 +33,7 @@ export default function Feed() {
   const { posts, isLoading, isRefreshing, error, retry, refresh } =
     usePostContext();
   const { retryCount, onRetry } = useErrorRetry();
+  const { release: releaseAudio } = useAudioEngine();
 
   //track the current item in order to determine scroll enabling
   const [currentItem, setCurrentItem] = useState<Post["id"]>(0);
@@ -41,10 +42,10 @@ export default function Feed() {
     ViewabilityConfigCallbackPair["onViewableItemsChanged"]
   >(({ changed }) => {
     changed.forEach((item) => {
-      //clear the audio player when the post moves out of view
-      //TODO: reset the ui for that player that is not visible anymore
-      item.isViewable === false && AudioProvider.clearActivePlayer();
-      item.isViewable === true && setCurrentItem((item.item as Post).id);
+      const { id } = item.item as Post;
+      // Unmounting the player also resets that post's controls.
+      if (item.isViewable) setCurrentItem(id);
+      else releaseAudio({ postId: id });
     });
   });
 
@@ -108,10 +109,10 @@ export default function Feed() {
       AccessibilityInfo.announceForAccessibility(REFRESH_ERROR_MESSAGE);
       return;
     }
-    AudioProvider.clearActivePlayer();
+    releaseAudio();
     setCurrentItem(result.posts[0]?.id ?? 0);
     setFeedVersion((version) => version + 1);
-  }, [refresh]);
+  }, [refresh, releaseAudio]);
 
   return (
     <SafeAreaView

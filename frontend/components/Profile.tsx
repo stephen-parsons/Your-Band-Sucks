@@ -37,7 +37,6 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
-import AudioProvider from "../audio/AudioManager";
 import { AudioPost } from "./AudioPost";
 import S3Image from "./S3Image";
 import { ThemedText } from "./themed-text";
@@ -273,7 +272,6 @@ const AccountProfile = ({
   }, []);
 
   const closeAudioPost = useCallback((): void => {
-    AudioProvider.clearActivePlayer();
     setSelectedPost(null);
   }, []);
 

@@ -23,7 +23,6 @@
     "aws-amplify": "^6.20.0",
     "expo": "~54.0.33",
     "expo-blur": "~15.0.8",
-    "expo-cached-image": "^55.0.0",
     "expo-constants": "~18.0.13",
     "expo-dev-client": "~6.0.20",
     "expo-document-picker": "~14.0.8",
@@ -43,7 +42,7 @@
     "react-dom": "19.1.0",
     "react-hook-form": "^7.71.2",
     "react-native": "0.81.5",
-    "react-native-audio-api": "^0.11.7",
+    "react-native-audio-api": "1.0.3",
     "react-native-gesture-handler": "~2.28.0",
     "react-native-get-random-values": "~1.11.0",
     "react-native-reanimated": "~4.1.1",
@@ -60,5 +59,8 @@
     "typescript": "^5.9.3"
   },
   "private": true,
-  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e"
+  "packageManager": "yarn@1.22.22+sha512.a6b2f7906b721bba3d67d4aff083df04dad64c399707841b7acf00f6b133b7ac24255f2652fa22ae3534329dc6180534e98d17432037ff6fd140556e2bb3137e",
+  "react-native-audio-api": {
+    "enableFFmpeg": true
+  }
 }

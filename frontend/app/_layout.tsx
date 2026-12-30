@@ -4,6 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import "react-native-reanimated";
 
 import { LikeNotificationBanner } from "@/components/LikeNotificationBanner";
+import { AudioEngineProvider } from "@/audio/AudioEngineProvider";
 import { PostContextProvider } from "@/components/PostProvider";
 import { WebSocketProvider } from "@/components/WebSocketProvider";
 import { amplifyTheme, navigationTheme } from "@/constants/appThemes";
@@ -91,15 +92,17 @@ export default function RootLayout() {
                 >
                   <AuthProvider>
                     <WebSocketProvider>
-                      <PostContextProvider>
-                        <Stack>
-                          <Stack.Screen
-                            name="(tabs)"
-                            options={{ headerShown: false, animation: "fade" }}
-                          />
-                        </Stack>
-                        <LikeNotificationBanner />
-                      </PostContextProvider>
+                      <AudioEngineProvider>
+                        <PostContextProvider>
+                          <Stack>
+                            <Stack.Screen
+                              name="(tabs)"
+                              options={{ headerShown: false, animation: "fade" }}
+                            />
+                          </Stack>
+                          <LikeNotificationBanner />
+                        </PostContextProvider>
+                      </AudioEngineProvider>
                     </WebSocketProvider>
                   </AuthProvider>
                 </Authenticator>
