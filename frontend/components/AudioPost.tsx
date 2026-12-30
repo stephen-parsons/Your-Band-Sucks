@@ -28,6 +28,7 @@ import AudioProvider, {
   ON_POSITION_CHANGED_INTERVAL,
 } from "../audio/AudioManager";
 import AudioVisualizer from "./AudioVisualizer";
+import { FeedbackSheet } from "./feedback/FeedbackSheet";
 import S3Image from "./S3Image";
 import { ThemedText } from "./themed-text";
 import { Button, ButtonForeground, ButtonText } from "./ui/Button";
@@ -67,6 +68,7 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   const [durationText, setDurationText] = useState(0);
   const isFocused = useIsFocused();
   const [hasVoted, setHasVoted] = useState(false);
+  const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
 
   const isPromptEnabled =
     Boolean(pageHeight) &&
@@ -188,14 +190,14 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   const promptGesture = useMemo((): PanGesture => {
     const { activationOffset, failOffset } = VotePromptConfig;
     return Gesture.Pan()
-      .enabled(isPromptEnabled)
+      .enabled(isPromptEnabled && !isFeedbackOpen)
       .activeOffsetY([-activationOffset, activationOffset])
       .failOffsetX([-failOffset, failOffset])
       .requireExternalGestureToFail(panGesture)
       .onStart(() => {
         scheduleOnRN(triggerPrompt);
       });
-  }, [isPromptEnabled, panGesture, triggerPrompt]);
+  }, [isPromptEnabled, isFeedbackOpen, panGesture, triggerPrompt]);
 
   //Auto pause if screen unfocused
   useEffect(() => {
@@ -298,24 +300,38 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
         )}
 
         <View style={styles.body}>
-          <Animated.View style={promptScaleStyle}>
-            <Button onPress={handlePlayPause}>
-              {isPromptEnabled ? (
-                <VotePromptHighlight
-                  intensity={promptIntensity}
-                  variant="play"
+          <View style={styles.actions}>
+            <Animated.View style={[styles.playAction, promptScaleStyle]}>
+              <Button onPress={handlePlayPause}>
+                {isPromptEnabled ? (
+                  <VotePromptHighlight
+                    intensity={promptIntensity}
+                    variant="play"
+                  />
+                ) : null}
+                <MaterialCommunityIcons
+                  name={isLoadingAudio ? "loading" : isPlaying ? "pause" : "play"}
+                  size={18}
+                  color={ButtonForeground.primary}
                 />
-              ) : null}
+                <ButtonText>
+                  {isLoadingAudio ? "Loading..." : isPlaying ? "Pause" : "Play"}
+                </ButtonText>
+              </Button>
+            </Animated.View>
+            <Button
+              variant="secondary"
+              onPress={() => setIsFeedbackOpen(true)}
+              accessibilityLabel="Open feedback"
+            >
               <MaterialCommunityIcons
-                name={isLoadingAudio ? "loading" : isPlaying ? "pause" : "play"}
+                name="message-text-outline"
                 size={18}
-                color={ButtonForeground.primary}
+                color={ButtonForeground.secondary}
               />
-              <ButtonText>
-                {isLoadingAudio ? "Loading..." : isPlaying ? "Pause" : "Play"}
-              </ButtonText>
+              <ButtonText>Feedback</ButtonText>
             </Button>
-          </Animated.View>
+          </View>
 
           <View style={styles.progressContainer}>
             <ThemedText type="mono" style={styles.time}>
@@ -371,6 +387,14 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
             </View>
           ) : null}
         </View>
+
+        {isFeedbackOpen ? (
+          <FeedbackSheet
+            songId={id}
+            title={title}
+            onClose={() => setIsFeedbackOpen(false)}
+          />
+        ) : null}
       </View>
     </GestureDetector>
   );
@@ -420,6 +444,13 @@ const styles = StyleSheet.create({
   body: {
     padding: Spacing.lg,
     gap: Spacing.md,
+  },
+  actions: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+  },
+  playAction: {
+    flex: 1,
   },
   progressContainer: {
     flexDirection: "row",

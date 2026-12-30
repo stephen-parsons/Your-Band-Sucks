@@ -25,6 +25,7 @@ model User {
   email     String    @unique
   songs     Song[]
   likes     LikeDislike[]
+  feedback  Feedback[]
   createdAt DateTime @default(now())
   updatedAt DateTime?  @updatedAt
   avatar    String     @default("") //object key in s3
@@ -40,6 +41,7 @@ model Song {
   key       String @default("")    //object key in s3 bucket
   likeCount Int @default(0)
   likes LikeDislike[]
+  feedback Feedback[]
   createdAt DateTime @default(now())
   updatedAt DateTime?  @updatedAt
   tags Tag[]
@@ -56,6 +58,22 @@ model LikeDislike {
   updatedAt DateTime?  @updatedAt
   // Constraints: A user can only like/dislike a post once
   @@unique([userId, songId])
+}
+
+model Feedback {
+  id        Int       @id @default(autoincrement())
+  body      String    @db.VarChar(500)
+  userId    Int
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  songId    Int
+  song      Song      @relation(fields: [songId], references: [id], onDelete: Cascade)
+  // 1-5 (enforced by a CHECK constraint in the migration) to cap feedback per user per song
+  slot      Int
+  createdAt DateTime  @default(now())
+  updatedAt DateTime? @updatedAt
+
+  @@unique([userId, songId, slot])
+  @@index([songId, id(sort: Desc)])
 }
 
 model Tag {    

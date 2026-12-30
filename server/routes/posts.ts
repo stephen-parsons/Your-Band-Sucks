@@ -37,6 +37,7 @@ import {
     broadcastLikeCountUpdate,
     notifySongLiked,
 } from "../websocket/publish";
+import feedbackRouter from "./feedback";
 
 const DEFAULT_POST_LIMIT = 15;
 
@@ -216,5 +217,7 @@ router.get("/least-liked", async (_req, res) => {
     res.status(500).json({ error: "Failed to fetch least-liked" });
   }
 });
+
+router.use("/:songId/feedback", feedbackRouter);
 
 export default router;

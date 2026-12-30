@@ -57,6 +57,29 @@ interface LikeRequestBody {
   songId: number;
 }
 
+export interface Feedback {
+  id: number;
+  body: string;
+  createdAt: string;
+  user: Pick<User, "name" | "avatar">;
+}
+
+export interface FeedbackPage {
+  items: Feedback[];
+  nextCursor: number | null;
+  /** False when the viewer owns the song. */
+  canLeaveFeedback: boolean;
+  remaining: number;
+  limit: number;
+}
+
+export interface CreateFeedbackResponse {
+  feedback: Feedback;
+  remaining: number;
+}
+
+const FEEDBACK_TIMEOUT_MS = 15000;
+
 export type Like = "like" | "dislike";
 
 export type Posts = Post[];
@@ -118,6 +141,42 @@ export class PostService extends ApiService {
         key,
       }),
     });
+  }
+
+  public async getFeedback(
+    songId: number,
+    cursor?: number,
+  ): Promise<FeedbackPage> {
+    const query = cursor ? `?cursor=${cursor}` : "";
+    return this.fetchWithTimeout<FeedbackPage>(
+      `/posts/${songId}/feedback${query}`,
+    );
+  }
+
+  public async createFeedback(
+    songId: number,
+    body: string,
+  ): Promise<CreateFeedbackResponse> {
+    return this.fetchWithTimeout<CreateFeedbackResponse>(
+      `/posts/${songId}/feedback`,
+      { method: "POST", body: JSON.stringify({ body }) },
+    );
+  }
+
+  private async fetchWithTimeout<T>(
+    path: string,
+    options: RequestInit = {},
+  ): Promise<T> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), FEEDBACK_TIMEOUT_MS);
+    try {
+      return await this.fetch<T>(path, {
+        ...options,
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   /** Resolves once every in-flight vote has settled. */
