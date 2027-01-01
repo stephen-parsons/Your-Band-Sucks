@@ -82,7 +82,7 @@ export default function RootLayout() {
               <Authenticator.Provider>
                 <Authenticator
                   loginMechanisms={["email", "username"]}
-                  signUpAttributes={["email", "name"]}
+                  signUpAttributes={["email"]}
                   Container={(props) => (
                     <AuthContainer {...props} style={rootStyle} />
                   )}

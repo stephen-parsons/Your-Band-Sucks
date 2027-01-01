@@ -3,13 +3,46 @@ import { signUp } from "aws-amplify/auth";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Pressable, PressableProps, View, ViewProps } from "react-native";
+import {
+  Pressable,
+  PressableProps,
+  TextInputProps,
+  View,
+  ViewProps,
+} from "react-native";
 import AnimatedTextInput from "../AnimatedTextInput";
 import { useLoadingContext } from "../PageLoader";
 import { ThemedText } from "../themed-text";
 import { Button, ButtonText } from "../ui/Button";
 import { AuthError, AuthShell, authStyles } from "./AuthShell";
 import ConfirmSignUp from "./ConfirmSignUp";
+
+const newPasswordProps: TextInputProps = {
+  autoCorrect: false,
+  textContentType: "newPassword",
+  autoComplete: "new-password",
+  importantForAutofill: "yes",
+};
+
+const fieldInputProps: Record<string, TextInputProps> = {
+  email: {
+    autoCorrect: false,
+    autoCapitalize: "none",
+    keyboardType: "email-address",
+    textContentType: "emailAddress",
+    autoComplete: "email",
+    importantForAutofill: "yes",
+  },
+  username: {
+    autoCorrect: false,
+    autoCapitalize: "none",
+    textContentType: "username",
+    autoComplete: "username",
+    importantForAutofill: "yes",
+  },
+  password: newPasswordProps,
+  "confirm password": newPasswordProps,
+};
 
 export default function SignUp() {
   const { toSignIn, toForgotPassword, codeDeliveryDetails } =
@@ -30,6 +63,7 @@ export default function SignUp() {
         },
       },
     },
+    { name: "username", rules: { required: "Just for fun!" } },
     {
       name: "password",
       rules: {
@@ -50,8 +84,6 @@ export default function SignUp() {
           value === getValues().password || "Passwords do not match",
       },
     },
-    { name: "username", rules: { required: "Just for fun!" } },
-    { name: "name", rules: { required: "Please provide your full name" } },
   ];
   const {
     control,
@@ -73,22 +105,17 @@ export default function SignUp() {
             rules={rules}
             key={name}
             render={({ field: { value, onChange } }) => {
-              const passwordProps = {
-                autoCorrect: false, // Recommended to disable autocorrect for passwords
-                textContentType: "password", // Helps with autofill/keychain integration (iOS)
-                autoComplete: "current-password", // Helps with autofill (Android & cross-platform)
-              };
               const isPassword =
                 name === "password" || name === "confirm password";
               return (
                 <AnimatedTextInput
-                  error={errors[name]?.message}
+                  error={errors[name]?.message?.toString()}
                   onChangeText={onChange}
                   key={name}
                   value={value}
                   label={name}
                   isPassword={isPassword}
-                  {...(isPassword && (passwordProps as any))}
+                  {...fieldInputProps[name]}
                 />
               );
             }}
@@ -100,7 +127,7 @@ export default function SignUp() {
         disabled={!isValid}
         onPress={async () => {
           try {
-            const { email, password, username, name } = getValues();
+            const { email, password, username } = getValues();
             setIsLoading(true);
             setModalVisible(false);
             const response = await signUp({
@@ -108,7 +135,7 @@ export default function SignUp() {
               password,
               options: {
                 autoSignIn: true,
-                userAttributes: { email, name },
+                userAttributes: { email, name: username },
               },
             });
             if (response.isSignUpComplete == true) router.push("/profile");

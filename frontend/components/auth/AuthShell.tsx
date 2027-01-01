@@ -65,14 +65,14 @@ export function AuthShell({
   title,
   children,
 }: AuthShellProps): ReactElement | null {
-  const { width, height } = useWindowDimensions();
+  const { height } = useWindowDimensions();
 
   if (!visible) {
     return null;
   }
 
   return (
-    <View style={[styles.root, { width, height }]}>
+    <View style={[styles.root, { height }]}>
       <KeyboardWarmup />
       <GridBackground />
       <ScrollView
@@ -121,6 +121,7 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 0,
     left: 0,
+    right: 0,
     backgroundColor: Palette.obsidian,
   },
   content: {
