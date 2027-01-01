@@ -46,12 +46,12 @@ export function SiteHeader({
           }}
           className="group flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-acid focus-visible:ring-offset-2 focus-visible:ring-offset-obsidian"
         >
-          <span
+          <img
+            src={`${import.meta.env.BASE_URL}favicon.svg`}
+            alt=""
             aria-hidden="true"
-            className="grid h-7 w-7 place-items-center border border-bone/30 bg-surface font-mono text-[11px] font-bold text-acid transition-colors duration-150 group-hover:border-acid group-hover:bg-acid group-hover:text-obsidian"
-          >
-            S
-          </span>
+            className="h-7 w-7"
+          />
           <span className="font-display text-sm font-bold uppercase tracking-[0.2em] text-bone">
             Subband
           </span>
