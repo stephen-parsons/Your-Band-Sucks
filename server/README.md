@@ -1,138 +1,162 @@
-# Backend server setup with NodeJS, Express, Prisma and Postgresql
+# Subband API server
 
-## Basic Setup
+Express API with Prisma/Postgres, Redis, Cognito, and S3. Project overview lives in the [root README](../README.md). Production infrastructure is documented in [`../cdk/README.md`](../cdk/README.md).
 
-1. `npm i` to install npm dependencies
-2. Create a `.env` file in `/server` directory with your database url like: `DB_URL={postgresql_db_url}`. The url for postgresql is usually in the format `postgresql://{username}:{password}@{host}:5432/{db}`. For local instances installed with homebrew `postgresql://localhost:5432/postgres` is usually sufficient.
-3. `brew install postgresql@18` and `brew services start postgresql@18` to run the postgresql database server. Check `brew services list | grep postgresql@18` and `psql -d postgres -U {username}` to verify the server is running and accesible. You can stop the server with `brew services stop postgresql@18`
-4. `npm watch` to build the server code in `watch` mode
-5. `npm start` to start express server in `watch` mode
-6. **(Optional)** `brew install redis` and `brew services start redis` will install a local redis server and start the server. This application makes use of a redis caching layer, but it is not required. Make sure to add `REDIS_URL` in your .env file (will also default to localhost which should work for brew installations).
+## Local setup
 
-## Logging
+1. Install dependencies:
 
-To disable color outputs, use FORCE_COLOR=0 (this should be enabled in production by default) to turn off Chalk.
+   ```bash
+   npm install
+   ```
 
-## Prisma setup
+2. Install and start PostgreSQL 18:
 
-Make sure to run the following commands when starting the server!
+   ```bash
+   brew install postgresql@18
+   brew services start postgresql@18
+   ```
 
-This migrates the db schema and generates the `prisma` client.
+   Confirm it is running with `brew services list | grep postgresql@18` and `psql -d postgres -U your_db_user`. Stop it with `brew services stop postgresql@18`.
+
+3. Create `server/.env`. Set either `DB_URL` or the `DB_*` pieces that [`databaseUrl.ts`](databaseUrl.ts) composes:
+
+   ```
+   DB_URL="postgresql://your_db_user:your_db_password@localhost:5432/postgres"
+   DB_HOST="localhost"
+   DB_USER="your_db_user"
+   DB_PASSWORD="your_db_password"
+   DB_NAME="postgres"
+   DB_PORT="5432"
+   ```
+
+   A Homebrew install on this machine usually works with `postgresql://localhost:5432/postgres`.
+
+4. Apply schema and generate the Prisma client:
+
+   ```bash
+   npx prisma migrate deploy
+   npx prisma generate
+   ```
+
+5. In one terminal, compile TypeScript to `dist/` and keep watching:
+
+   ```bash
+   npm run watch
+   ```
+
+6. In a second terminal, start Express:
+
+   ```bash
+   npm start
+   ```
+
+   `npm start` runs `node --watch ./bin/www` and listens on port 3000. [`bin/www`](bin/www) loads the compiled files from `dist/`.
+
+Redis is optional. `REDIS_URL` defaults to `redis://localhost:6379`. If the cache is down, [`redis/redis.ts`](redis/redis.ts) logs a warning and the server continues with database fallbacks. To run a local cache:
+
+```bash
+brew install redis
+brew services start redis
+```
+
+Set `NODE_ENV=development` for local logging. `FORCE_COLOR=0` turns off Chalk color output.
+
+## Prisma
+
+Create a new migration after a schema change:
+
+```bash
+npx prisma migrate dev --name migration_name
+```
+
+Reset the local database:
+
+```bash
+npx prisma migrate reset
+```
+
+Prisma migrate docs: [https://www.prisma.io/docs/cli/migrate](https://www.prisma.io/docs/cli/migrate)
+
+## Docker
+
+Install Docker Desktop, then from `server/`:
+
+```bash
+docker compose up -d
+```
+
+Stop local Postgres and Redis before composing so the containers can bind the same ports. Docker hot reload is still off. Rebuild only the API container with:
+
+```bash
+docker compose up -d --build server
+```
+
+Compose reads these from `.env`:
 
 ```
-npx prisma migrate deploy
-npx prisma generate
+DB_USER="your_db_user"
+DB_PASSWORD="your_db_password"
+DB_NAME="band-app"
+DB_PORT="5432"
+EXTERNAL_DB_PORT="5433"
 ```
 
-To apply a new migration run:
-
-```
-npx prisma migrate dev --name <migration_name>
-```
-
-To reset the db:
-
-```
-npnx prisma migrate reset
-```
-
-For more info:
-https://www.prisma.io/docs/cli/migrate
-
-## Docker setup
-
-This app can be run using Docker. It is recommended to install Docker Desktop. You can install Docker with Homebrew via `brew install docker`.
-
-From the server folder run `docker compose up -d`. Make sure that your local postgres or redis instances are NOT running prior to composing the Docker container.
-
-WARN: local development/hot reloading is not enabled yet for Docker.
-
-To reload the server run `docker compose up -d --build server`. This rebuilds and restarts ONLY the server in the running container.
-
-Add the following env vars to support a Docker based postgres connection:
-
-```
-DB_PASSWORD
-DB_USER
-DB_NAME
-```
+[`docker-compose.yml`](docker-compose.yml) overrides `DB_URL` and `REDIS_URL` to the Compose service names.
 
 ## AWS
 
-AWS access is needed for certain operations, like generating pre-signed urls. Contact your administrator (me) to get a development account. After that follow these steps:
+Presigned S3 URLs and Cognito lookups need AWS access. Use a development account, then:
 
-1. Install the aws-cli brew install `awscli`. Run `which aws` to verify installation.
-2. Run `aws configure sso` with your account details to setup sso.
-3. Run `aws sso login --profile {your-profile}` in order to login through the aws portal. Alternatively modify `~/.aws/config` to use a default acccount.
-4. Run `aws sts get-caller-identity` to verify your sso was successful.
+1. Install the CLI: `brew install awscli`. Confirm with `which aws`.
+2. Run `aws configure sso` with the account details.
+3. Run `aws sso login --profile your_profile`, or set a default profile in `~/.aws/config`.
+4. Run `aws sts get-caller-identity` to confirm the session.
 
-### Deployments
+Local AWS calls use the IAM user `local-api-service`. Copy that user's access keys from the AWS console into `.env`.
 
-Production/backend infrastructure (Fargate, RDS, Redis, ALB, DNS) is managed with AWS CDK. See **[../cdk/README.md](../cdk/README.md)** for architecture, commands, and the deploy lifecycle.
+CDK deploys Fargate, RDS, Redis, the load balancer, and DNS. See [`../cdk/README.md`](../cdk/README.md). CDK also reads identifiers from the bottom of `server/.env` (`AWS_ACCOUNT_ID`, DNS, hosted zone, and related values).
 
-### Service Credentials
-
-Service credentials for this server to perform AWS operations is powered by an IAM User called `local-api-service`. The long rnning credentials for this IAM User must obtained through the AWS console.
-
-### Env variables
-
-The following nev variables are needed for AWS Services. Add them to your .env file:
+### Environment variables
 
 ```
-# AWS env vars
 COGNITO_USER_POOL_ID="pool-id"
 COGNITO_CLIENT_ID="client-id"
-COGNITO_IDENTITY_POOL_ID="pool-id"
-S3_IMAGES_BUCKET="bucket"
-S3_AUDIO_FILES_BUCKET="bucket"
+COGNITO_IDENTITY_POOL_ID="identity-pool-id"
+S3_IMAGES_BUCKET="images-bucket"
+S3_AUDIO_FILES_BUCKET="audio-bucket"
 AWS_REGION="us-west-1"
 
-# AWS IAM user
 IAM_USER_AWS_ACCESS_KEY_ID="access_key_id"
 IAM_USER_AWS_SECRET_ACCESS_KEY="access_key"
+
+REDIS_URL="redis://localhost:6379"
+API_URL="http://localhost:3000"
+WEB_ALLOWED_ORIGINS="https://stephenparsons.dev"
 ```
 
-## API Testing
+`API_URL` is used by the ping helper. `WEB_ALLOWED_ORIGINS` is a comma-separated list of browser origins allowed to call the public web routes.
 
-Run `npm run ping -- --path=/path/to/api` to execute a request against any api endpoint. Proper authentication is required, make sure to provide the variables from above as well as:
+## API testing
 
-```
-//username and password for the test user
-COGNITO_TEST_USER_NAME,
-COGNITO_TEST_USER_PASSWORD,
-```
-
-in your local `.env` file.
-
-Example POST request:
+`npm run ping` signs in the Cognito test user and calls an endpoint. Add these to `.env` along with the AWS and Cognito values above:
 
 ```
-npm run ping -- --path=/posts/like --method=POST --body='{"liked":true,"songId": 3}'
+COGNITO_TEST_USER_NAME="test_user_name"
+COGNITO_TEST_USER_PASSWORD="test_user_password"
+```
+
+```bash
+npm run ping -- --path=/path/to/api
+npm run ping -- --path=/posts/like --method=POST --body='{"liked":true,"songId":3}'
 ```
 
 ## Troubleshooting
 
-If unable to run `psql`, you may need to symlink the command to your homebrew installation. Add `export PATH="/opt/homebrew/opt/postgresql@18/bin:$PATH"` to your bashrc or zshrc and source the changes. Make sure to specify the correct postgresql version you installed form Homebrew.
+If `psql` is missing from `PATH` after a Homebrew install, add the keg path and reload the shell:
 
-### Rollbacks
-
-To mitigate issues with rolling back cdk deploys on initial resources setup, you may need to manually delete the postgres instance (Which has a RETAIN policy).
-
-Run
-
-```
-aws rds modify-db-instance \
-    --db-instance-identifier your-db-identifier \
-    --no-deletion-protection \
-    --apply-immediately
+```bash
+export PATH="/opt/homebrew/opt/postgresql@18/bin:$PATH"
 ```
 
-and
-
-```
-aws rds delete-db-instance \
-    --db-instance-identifier your-db-identifier \
-    --skip-final-snapshot
-```
-
-to manually delete the db.
+Use the PostgreSQL version you installed.

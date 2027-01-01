@@ -1,56 +1,37 @@
-# Welcome to your Expo app 👋
+# Subband mobile app
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Expo / React Native client for feed playback, uploads, voting, the leaderboard, and profile. Project overview lives in the [root README](../README.md). The API setup is in [`../server/README.md`](../server/README.md).
 
-## Prereqs
+## Environment
 
-### Cognito
-
-Create a file `.env` with the following variables:
+Create `frontend/.env` with:
 
 ```
-COGNITO_USER_POOL_ID = "pool-id"
-COGNITO_CLIENT_ID = "client-id"
-IDENTITY_POOL_ID = "..."
-S3_IMAGES_BUCKET = "..."
-S3_AUDIO_FILES_BUCKET = "..."
-AWS_REGION = "..."
-API_URL = "..."
+COGNITO_USER_POOL_ID="pool-id"
+COGNITO_CLIENT_ID="client-id"
+IDENTITY_POOL_ID="identity-pool-id"
+S3_IMAGES_BUCKET="images-bucket"
+S3_AUDIO_FILES_BUCKET="audio-bucket"
+AWS_REGION="us-west-1"
+API_URL="http://localhost:3000"
 ```
 
-You will need aws access to grab the correct values.
+These names match [`app.config.ts`](app.config.ts). You need AWS access to copy the Cognito and S3 values.
 
-### Dev server
+Set `API_URL` to the local Express server. Use your machine's LAN IP instead of `localhost` when the app runs on a physical device. Point it at `https://api.stephenparsons.dev` to test against the deployed API.
 
-Point `API_URL` at the local Express server, or at `https://api.stephenparsons.dev` when testing against the deployed API. The public web app is served from `https://stephenparsons.dev`.
+## Run
 
-## Get started
+```bash
+npm install
+npx expo start
+```
 
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
+The app uses a [development build](https://docs.expo.dev/develop/development-builds/introduction/) and native modules. Screens live under `app/` with [file-based routing](https://docs.expo.dev/router/introduction).
 
 ## iOS
 
-1.  For iOS Simulator / Device:
-    Run the compilation command to generate the native `/ios` folder and push the app binary:
+Generate the native `/ios` folder and install the binary on a simulator or device:
 
 ```bash
 npx expo run:ios
@@ -58,4 +39,8 @@ npx expo run:ios
 
 ## Troubleshooting
 
-Run `npx expo start --clear` to clear out the cache if you are having trouble loading env variables.
+If env values look stale after an edit, restart Metro with a cleared cache:
+
+```bash
+npx expo start --clear
+```
