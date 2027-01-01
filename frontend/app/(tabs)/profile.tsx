@@ -15,7 +15,7 @@ import { StyleSheet, View } from "react-native";
 import { useAuthContext } from "../auth";
 
 export default function Profile() {
-  const { apiClient, isAuthenticated, getIdToken } = useAuthContext();
+  const { apiClient, isAuthenticated } = useAuthContext();
   const [user, setUser] = useState<UserProfile | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -96,12 +96,9 @@ export default function Profile() {
       setIsLoading(true);
       const result = await service.getUserProfile();
       if (result === null) {
-        const idToken = getIdToken();
-        if (idToken) {
-          const newUser = await service.createNewUser(idToken);
-          setUser({ ...newUser, songs: [], tags: [] });
-        } else throw new Error("Something went wrong.");
-      } else setUser(result);
+        throw new Error("User profile was not found.");
+      }
+      setUser(result);
       setError(null);
       setIsLoading(false);
     } catch (e) {
@@ -109,7 +106,7 @@ export default function Profile() {
       console.error(e);
       setIsLoading(false);
     }
-  }, [service, getIdToken]);
+  }, [service]);
 
   useEffect(() => {
     if (isAuthenticated && user === null && !error) {

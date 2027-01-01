@@ -18,6 +18,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AWSConfig } from "@/app.config";
+import { AppUserProvider } from "@/components/AppUserProvider";
 import { AuthContainer } from "@/components/auth/AuthContainer";
 import SignIn from "@/components/auth/SignIn";
 import SignUp from "@/components/auth/SignUp";
@@ -92,19 +93,21 @@ export default function RootLayout() {
                   }}
                 >
                   <AuthProvider>
-                    <WebSocketProvider>
-                      <AudioEngineProvider>
-                        <PostContextProvider>
-                          <Stack>
-                            <Stack.Screen
-                              name="(tabs)"
-                              options={{ headerShown: false, animation: "fade" }}
-                            />
-                          </Stack>
-                          <LikeNotificationBanner />
-                        </PostContextProvider>
-                      </AudioEngineProvider>
-                    </WebSocketProvider>
+                    <AppUserProvider>
+                      <WebSocketProvider>
+                        <AudioEngineProvider>
+                          <PostContextProvider>
+                            <Stack>
+                              <Stack.Screen
+                                name="(tabs)"
+                                options={{ headerShown: false, animation: "fade" }}
+                              />
+                            </Stack>
+                            <LikeNotificationBanner />
+                          </PostContextProvider>
+                        </AudioEngineProvider>
+                      </WebSocketProvider>
+                    </AppUserProvider>
                   </AuthProvider>
                 </Authenticator>
               </Authenticator.Provider>

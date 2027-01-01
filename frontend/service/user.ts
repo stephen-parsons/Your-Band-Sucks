@@ -29,8 +29,8 @@ export class UserService extends ApiService {
     super(apiClient);
   }
 
-  public async getUserProfile(): Promise<UserProfile> {
-    return this.fetch<UserProfile>("/users/current");
+  public async getUserProfile(): Promise<UserProfile | null> {
+    return this.fetch<UserProfile | null>("/users/current");
   }
 
   public async getMostPopularSongs(): Promise<Posts> {
