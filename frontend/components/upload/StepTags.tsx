@@ -2,7 +2,7 @@ import Autocomplete from "@/components/AutoComplete";
 import { ThemedText } from "@/components/themed-text";
 import Tag from "@/components/ui/Tag";
 import { Dispatch, SetStateAction } from "react";
-import { StyleSheet } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, { LinearTransition } from "react-native-reanimated";
 import { Button, ButtonText } from "@/components/ui/Button";
 import { reveal } from "@/constants/motion";
@@ -26,10 +26,7 @@ export function StepTags({
   const canContinue = tags.length > 0;
 
   return (
-    <Animated.View
-      layout={LinearTransition.springify()}
-      style={uploadStyles.container}
-    >
+    <View style={uploadStyles.container}>
       <Animated.View entering={reveal()} style={uploadStyles.intro}>
         <ThemedText type="display">Tag it up</ThemedText>
         <ThemedText type="muted">
@@ -39,7 +36,6 @@ export function StepTags({
 
       <Animated.View
         entering={reveal(1)}
-        layout={LinearTransition.springify()}
         style={[uploadStyles.field, styles.fieldBlock]}
       >
         <ThemedText type="label">Search tags</ThemedText>
@@ -84,7 +80,7 @@ export function StepTags({
           </Button>
         </Animated.View>
       )}
-    </Animated.View>
+    </View>
   );
 }
 

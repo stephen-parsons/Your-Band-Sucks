@@ -23,7 +23,7 @@ import { assertSafeFilename, UnsafeFilenameError } from "@/util/filename";
 import * as DocumentPicker from "expo-document-picker";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import React, { useCallback, useState } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { Platform, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
@@ -52,6 +52,10 @@ const S3UploadForm: React.FC = () => {
   const { service } = usePostContext();
   const router = useRouter();
   const { tags: tagList } = useTags();
+  const tagOptions = useMemo(
+    () => tagList?.map((item) => item.description) ?? [],
+    [tagList],
+  );
 
   const [step, setStep] = useState<UploadStep>(1);
   const [title, setTitle] = useState("");
@@ -267,7 +271,7 @@ const S3UploadForm: React.FC = () => {
         {step === 3 && (
           <StepTags
             tags={tags}
-            tagOptions={tagList?.map((item) => item.description) || []}
+            tagOptions={tagOptions}
             setTags={setTags}
             onAddTag={addTag}
             onContinue={() => goTo(4)}

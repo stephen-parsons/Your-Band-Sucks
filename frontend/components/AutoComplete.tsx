@@ -7,9 +7,8 @@ import {
 } from "@/constants/theme";
 import { useThemeColor } from "@/hooks/use-theme-color";
 import Fuse from "fuse.js";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
-  FlatList,
   Pressable,
   StyleSheet,
   Text,
@@ -17,17 +16,15 @@ import {
   View,
 } from "react-native";
 import Animated, {
+  Extrapolation,
   FadeIn,
-  FadeOut,
   interpolate,
-  LinearTransition,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
 import { useDebounce } from "use-debounce";
 
-const MAX_HEIGHT = 280;
 const ROW_HEIGHT = 44;
 
 type Props = {
@@ -54,6 +51,20 @@ export default function Autocomplete({
   const [debouncedQuery] = useDebounce(query, 100);
 
   const progress = useSharedValue(0);
+  const closeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  function clearCloseTimeout(): void {
+    if (closeTimeoutRef.current !== null) {
+      clearTimeout(closeTimeoutRef.current);
+      closeTimeoutRef.current = null;
+    }
+  }
+
+  useEffect(() => {
+    return () => {
+      clearCloseTimeout();
+    };
+  }, []);
 
   const fuse = useMemo(() => {
     return new Fuse(options, {
@@ -77,18 +88,25 @@ export default function Autocomplete({
   }, [debouncedQuery, fuse, maxResults, options]);
 
   function openDropdown() {
+    clearCloseTimeout();
     setOpen(true);
     progress.set(withTiming(1, { duration: 180 }));
   }
 
   function closeDropdown() {
     progress.set(withTiming(0, { duration: 150 }));
-    setTimeout(() => setOpen(false), 150);
+    clearCloseTimeout();
+    closeTimeoutRef.current = setTimeout(() => {
+      setOpen(false);
+      closeTimeoutRef.current = null;
+    }, 150);
   }
 
   function handleSelect(value: string) {
+    clearCloseTimeout();
     setQuery("");
-    closeDropdown();
+    progress.set(0);
+    setOpen(false);
     onSelect?.(value);
   }
 
@@ -96,11 +114,17 @@ export default function Autocomplete({
     closeDropdown();
   }
 
-  const targetHeight = Math.min(results.length * ROW_HEIGHT, MAX_HEIGHT);
+  const targetHeight = results.length * ROW_HEIGHT;
 
   const animatedStyle = useAnimatedStyle(() => {
     return {
       opacity: progress.get(),
+      height: interpolate(
+        progress.get(),
+        [0, 1],
+        [0, targetHeight],
+        Extrapolation.CLAMP,
+      ),
       transform: [{ translateY: interpolate(progress.get(), [0, 1], [-6, 0]) }],
     };
   });
@@ -150,30 +174,24 @@ export default function Autocomplete({
       {open && (
         <Animated.View
           entering={FadeIn.duration(160)}
-          exiting={FadeOut.duration(120)}
-          layout={LinearTransition.duration(180)}
-          style={[styles.dropdown, { height: targetHeight }, animatedStyle]}
+          style={[styles.dropdown, animatedStyle]}
         >
-          <FlatList
-            data={results}
-            keyExtractor={(item) => item}
-            keyboardShouldPersistTaps="handled"
-            nestedScrollEnabled
-            style={styles.list}
-            renderItem={({ item, index }) => {
+          <View>
+            {results.map((item, index) => {
               const isAddNew = item === "Add new tag";
               return (
                 <Pressable
+                  key={`${item}-${index}`}
                   style={({ pressed }) => [
                     styles.item,
                     pressed && styles.itemPressed,
                   ]}
-                  onPress={() => {
+                  onPressIn={() => {
                     if (isAddNew) {
                       handleSelect(query.trim());
                       return;
                     }
-                    handleSelect(results[index]);
+                    handleSelect(item);
                   }}
                 >
                   {isAddNew ? (
@@ -185,8 +203,8 @@ export default function Autocomplete({
                   )}
                 </Pressable>
               );
-            }}
-          />
+            })}
+          </View>
         </Animated.View>
       )}
     </View>
@@ -216,9 +234,6 @@ const styles = StyleSheet.create({
     borderColor: Palette.hairline,
     backgroundColor: Palette.elevated,
     overflow: "hidden",
-  },
-  list: {
-    flexGrow: 0,
   },
   item: {
     paddingHorizontal: Spacing.md,
