@@ -22,6 +22,7 @@ import {
 } from "react-native";
 import Animated, {
   interpolate,
+  interpolateColor,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -35,6 +36,8 @@ const AnimatedTextInput = ({
   error,
   onChangeText,
   isPassword,
+  onFocus,
+  onBlur,
   ...props
 }: {
   label: string;
@@ -46,25 +49,42 @@ const AnimatedTextInput = ({
     {},
     "textInputBackgroundColor",
   );
-  const [isFocused, setIsFocused] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
 
   const animation = useSharedValue(value ? 1 : 0);
   const focus = useSharedValue(0);
 
   useEffect(() => {
-    animation.set(withTiming(isFocused || value ? 1 : 0, TIMING));
-    focus.set(withTiming(isFocused ? 1 : 0, TIMING));
-  }, [value, isFocused, animation, focus]);
+    if (value) {
+      animation.set(withTiming(1, TIMING));
+    }
+  }, [value, animation]);
 
   const labelStyle = useAnimatedStyle(() => ({
     transform: [
       { translateY: interpolate(animation.get(), [0, 1], [0, -13]) },
       { scale: interpolate(animation.get(), [0, 1], [1, 0.8]) },
     ],
+    color: interpolateColor(
+      focus.get(),
+      [0, 1],
+      [Palette.muted, Palette.acid],
+    ),
   }));
 
   const focusStyle = useAnimatedStyle(() => ({ opacity: focus.get() }));
+
+  const handleFocus: NonNullable<TextInputProps["onFocus"]> = (event) => {
+    focus.set(withTiming(1, TIMING));
+    animation.set(withTiming(1, TIMING));
+    onFocus?.(event);
+  };
+
+  const handleBlur: NonNullable<TextInputProps["onBlur"]> = (event) => {
+    focus.set(withTiming(0, TIMING));
+    animation.set(withTiming(value ? 1 : 0, TIMING));
+    onBlur?.(event);
+  };
 
   return (
     <View style={styles.wrapper}>
@@ -88,9 +108,8 @@ const AnimatedTextInput = ({
           numberOfLines={1}
           style={[
             styles.label,
-            isFocused ? styles.labelFocused : null,
-            error ? styles.labelError : null,
             labelStyle,
+            error ? styles.labelError : null,
           ]}
         >
           {label}
@@ -102,13 +121,13 @@ const AnimatedTextInput = ({
             accessibilityLabel={label}
             selectionColor={Palette.acid}
             keyboardAppearance="dark"
-            onFocus={() => setIsFocused(true)}
-            onBlur={() => setIsFocused(false)}
             value={value}
             onChangeText={onChangeText}
             secureTextEntry={isPassword && !showPassword}
             autoCapitalize={"none"}
             {...props}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
           />
 
           {isPassword ? (
@@ -124,7 +143,7 @@ const AnimatedTextInput = ({
               <MaterialCommunityIcons
                 name={showPassword ? "eye-off" : "eye"}
                 size={20}
-                color={isFocused ? Palette.acid : Palette.muted}
+                color={Palette.muted}
               />
             </Pressable>
           ) : null}
@@ -180,9 +199,6 @@ const styles = StyleSheet.create({
     textTransform: "uppercase",
     color: Palette.muted,
     transformOrigin: "left center",
-  },
-  labelFocused: {
-    color: Palette.acid,
   },
   labelError: {
     color: Palette.negative,

@@ -18,6 +18,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { AWSConfig } from "@/app.config";
+import { AuthContainer } from "@/components/auth/AuthContainer";
 import SignIn from "@/components/auth/SignIn";
 import SignUp from "@/components/auth/SignUp";
 import PageLoader from "@/components/PageLoader";
@@ -83,7 +84,7 @@ export default function RootLayout() {
                   loginMechanisms={["email", "username"]}
                   signUpAttributes={["email", "name"]}
                   Container={(props) => (
-                    <Authenticator.Container {...props} style={rootStyle} />
+                    <AuthContainer {...props} style={rootStyle} />
                   )}
                   components={{
                     SignIn: SignIn,
