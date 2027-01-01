@@ -133,7 +133,7 @@ const AccountProfile = ({
     try {
       setUploading(true);
 
-      const filename = file.fileName || "avatar";
+      const filename = file.fileName || `avatar-${Date.now()}`;
       assertSafeFilename(filename);
 
       const { url: presignedUrl, objectKey } = await service.getPresignedUrl({
