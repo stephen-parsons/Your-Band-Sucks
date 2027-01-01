@@ -26,6 +26,7 @@
 # 3. WORKFLOW & REFACTORING RULES
 
 - Do not make destructive file updates or install npm packages without asking for confirmation first.
+- Do not start the local development server or run an Expo build unless that process is already running.
 - If a compilation error or type mismatch occurs, state the root cause in one sentence before proposing a fix.
 - Ensure all generated code adheres to standard ESLint and Prettier formatting to prevent git diff clutter.
 - Prioritize functional programming patterns (immutability, pure functions) unless an object-oriented approach is structurally superior.
