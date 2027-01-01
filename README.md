@@ -14,5 +14,6 @@ Auth is Cognito. Track files live in S3. Postgres stores users, songs, votes, ta
 ## Setup
 
 - Mobile app: [`frontend/README.md`](frontend/README.md)
+- iPhone development build: [`frontend/IOS_DEVICE.md`](frontend/IOS_DEVICE.md)
 - API server: [`server/README.md`](server/README.md)
 - Infrastructure: [`cdk/README.md`](cdk/README.md)

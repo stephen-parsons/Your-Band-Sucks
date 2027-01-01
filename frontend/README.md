@@ -37,6 +37,8 @@ Generate the native `/ios` folder and install the binary on a simulator or devic
 npx expo run:ios
 ```
 
+To install a development build on a physical iPhone, including signing, Developer Mode, and Metro connection, follow [`IOS_DEVICE.md`](IOS_DEVICE.md).
+
 ## Clean build
 
 `npx expo run:ios` and `npx expo run:android` reuse existing `ios/` and `android/` folders. To rebuild from a clean native project, run these commands from `frontend/`.
