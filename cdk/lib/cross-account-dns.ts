@@ -47,7 +47,7 @@ export class CrossAccountDnsValidatedCertificate extends Construct {
         path.join(__dirname, "../lambda/cross-account-dns"),
       ),
       timeout: cdk.Duration.minutes(5),
-      description: "Cross-account ACM DNS validation for YBS",
+      description: "Cross-account ACM DNS validation for Subband",
     });
 
     const isComplete = new lambda.Function(this, "IsComplete", {
@@ -57,7 +57,7 @@ export class CrossAccountDnsValidatedCertificate extends Construct {
         path.join(__dirname, "../lambda/cross-account-dns"),
       ),
       timeout: cdk.Duration.minutes(2),
-      description: "Poll ACM certificate status for YBS",
+      description: "Poll ACM certificate status for Subband",
     });
 
     handler.addToRolePolicy(
@@ -139,7 +139,7 @@ export class CrossAccountAlbAliasRecord extends Construct {
         path.join(__dirname, "../lambda/cross-account-dns"),
       ),
       timeout: cdk.Duration.minutes(2),
-      description: "Cross-account ALB alias record for YBS",
+      description: "Cross-account ALB alias record for Subband",
     });
 
     handler.addToRolePolicy(

@@ -22,7 +22,7 @@ You will need aws access to grab the correct values.
 
 ### Dev server
 
-Set up an alias in your `/etc/hotst` file to point `127.0.0.1` to `dev.yourbandsucks.com`. This is the only whitelisted origin for S3.
+Point `API_URL` at the local Express server, or at `https://api.stephenparsons.dev` when testing against the deployed API. The public web app is served from `https://stephenparsons.dev`.
 
 ## Get started
 

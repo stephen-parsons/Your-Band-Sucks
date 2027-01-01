@@ -20,7 +20,7 @@ acm = boto3.client("acm")
 def _assume_route53_client(role_arn: str, external_id: str) -> Any:
     assumed = sts.assume_role(
         RoleArn=role_arn,
-        RoleSessionName="ybs-cross-account-dns",
+        RoleSessionName="subband-cross-account-dns",
         ExternalId=external_id,
     )
     creds = assumed["Credentials"]
@@ -71,7 +71,7 @@ def _delete_record_if_exists(
         route53.change_resource_record_sets(
             HostedZoneId=hosted_zone_id,
             ChangeBatch={
-                "Comment": "YBS CDK cleanup",
+                "Comment": "Subband CDK cleanup",
                 "Changes": [{"Action": "DELETE", "ResourceRecordSet": record}],
             },
         )
@@ -83,7 +83,7 @@ def _request_certificate(domain_name: str) -> str:
     response = acm.request_certificate(
         DomainName=domain_name,
         ValidationMethod="DNS",
-        Tags=[{"Key": "ManagedBy", "Value": "YourBandSucksCDK"}],
+        Tags=[{"Key": "ManagedBy", "Value": "SubbandCDK"}],
     )
     return response["CertificateArn"]
 
@@ -148,7 +148,7 @@ def handle_certificate(event: dict[str, Any]) -> dict[str, Any]:
         route53,
         hosted_zone_id,
         {
-            "Comment": "YBS ACM DNS validation",
+            "Comment": "Subband ACM DNS validation",
             "Changes": [
                 {
                     "Action": "UPSERT",
@@ -218,7 +218,7 @@ def handle_alias(event: dict[str, Any]) -> dict[str, Any]:
         route53,
         hosted_zone_id,
         {
-            "Comment": "YBS ALB alias",
+            "Comment": "Subband ALB alias",
             "Changes": [
                 {
                     "Action": "UPSERT",

@@ -1,4 +1,4 @@
-# YourBandSucks CDK
+# Subband CDK
 
 AWS CDK (TypeScript) for the backend: Express on Fargate, Postgres, Redis, plus imported Cognito/S3 and cross-account DNS for api.
 
@@ -18,7 +18,7 @@ Route53 (DNS account) ──► ALB (HTTPS) ──► ECS Fargate (Express)
 
 | Piece            | Notes                                                                           |
 | ---------------- | ------------------------------------------------------------------------------- |
-| **Stack**        | `YourBandSucksBackend` in `bin/cdk.ts`                                          |
+| **Stack**        | `SubbandBackend` in `bin/cdk.ts`                                                |
 | **S3 / Cognito** | Imported by ID (not created/destroyed by this stack)                            |
 | **Networking**   | VPC, ALB, Fargate (Docker image from `../server`), RDS, Redis                   |
 | **DNS / TLS**    | ACM in the app account; validation + alias via assume-role into the DNS account |
@@ -40,8 +40,8 @@ cd cdk
 npm run build          # type-check
 npx cdk synth          # CloudFormation template
 npx cdk diff           # pending changes vs deployed stack
-npx cdk deploy YourBandSucksBackend --require-approval never
-npx cdk destroy YourBandSucksBackend   # tear down (termination protection may need disabling first)
+npx cdk deploy SubbandBackend --require-approval never
+npx cdk destroy SubbandBackend   # tear down (termination protection may need disabling first)
 npx cdk gc --unstable=gc --type=ecr # Delete any unused images in ECR
 ```
 

@@ -7,11 +7,11 @@ loadEnvFile(SERVER_ENV_PATH);
 
 const app = new cdk.App();
 
-new MainBackendStack(app, "YourBandSucksBackend", {
+new MainBackendStack(app, "SubbandBackend", {
   env: {
     account: requireEnv("AWS_ACCOUNT_ID"),
     region: requireEnv("AWS_REGION"),
   },
   terminationProtection: true,
-  description: "YourBandSucks backend",
+  description: "Subband backend",
 });

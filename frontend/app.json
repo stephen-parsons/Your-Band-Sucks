@@ -1,17 +1,17 @@
 {
   "expo": {
-    "name": "YourBandSucks",
-    "slug": "YourBandSucks",
+    "name": "Subband",
+    "slug": "subband",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "yourbandsucks",
+    "scheme": "subband",
     "userInterfaceStyle": "dark",
     "backgroundColor": "#09090B",
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.yourbandsucks"
+      "bundleIdentifier": "com.anonymous.subband"
     },
     "android": {
       "adaptiveIcon": {
@@ -22,7 +22,7 @@
       },
       "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.yourbandsucks"
+      "package": "com.anonymous.subband"
     },
     "web": {
       "output": "static",
