@@ -17,6 +17,7 @@ export interface UploadToS3Body {
   presignedUrl: string;
   mimeType?: string;
   blob: Blob;
+  signal?: AbortSignal;
 }
 
 export interface CreateNewPostBody {
@@ -113,25 +114,24 @@ export class PostService extends ApiService {
     return this.fetch<Tag[]>("/tags");
   }
 
-  public async getPresignedUrl({
-    filename,
-    contentType,
-  }: GetPresignedUrlBody): Promise<PresignedResponse> {
+  public async getPresignedUrl(
+    { filename, contentType }: GetPresignedUrlBody,
+    signal?: AbortSignal,
+  ): Promise<PresignedResponse> {
     return this.fetch<PresignedResponse>("/posts/pre-signed-url", {
       method: "POST",
       body: JSON.stringify({
         filename,
         contentType,
       }),
+      signal,
     });
   }
 
-  public async createNewPost({
-    title,
-    description,
-    tags,
-    key,
-  }: CreateNewPostBody): Promise<Post> {
+  public async createNewPost(
+    { title, description, tags, key }: CreateNewPostBody,
+    signal?: AbortSignal,
+  ): Promise<Post> {
     return this.fetch<Post>("/posts/new", {
       method: "POST",
       body: JSON.stringify({
@@ -140,6 +140,7 @@ export class PostService extends ApiService {
         tags,
         key,
       }),
+      signal,
     });
   }
 
@@ -210,6 +211,7 @@ export async function uploadToS3({
   presignedUrl,
   mimeType,
   blob,
+  signal,
 }: UploadToS3Body) {
   return await fetch(presignedUrl, {
     method: "PUT",
@@ -217,5 +219,6 @@ export async function uploadToS3({
       "Content-Type": mimeType || "application/octet-stream",
     },
     body: blob,
+    signal,
   });
 }

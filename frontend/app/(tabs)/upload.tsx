@@ -1,4 +1,5 @@
 import { usePostContext } from "@/components/PostProvider";
+import { ThemedText } from "@/components/themed-text";
 import { Header } from "@/components/ui/Header";
 import {
   isAcceptedAudioFile,
@@ -13,6 +14,7 @@ import { StepDetails } from "@/components/upload/StepDetails";
 import { StepPagination } from "@/components/upload/StepPagination";
 import { StepPickFile } from "@/components/upload/StepPickFile";
 import { StepTags } from "@/components/upload/StepTags";
+import { UploadCancelModal } from "@/components/upload/UploadCancelModal";
 import { UploadResultModal } from "@/components/upload/UploadResultModal";
 import { UploadStepShell } from "@/components/upload/UploadStepShell";
 import { Palette, Spacing } from "@/constants/theme";
@@ -23,9 +25,13 @@ import { assertSafeFilename, UnsafeFilenameError } from "@/util/filename";
 import * as DocumentPicker from "expo-document-picker";
 import * as Haptics from "expo-haptics";
 import { useRouter } from "expo-router";
-import React, { useCallback, useMemo, useState } from "react";
-import { Platform, StyleSheet } from "react-native";
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { Keyboard, Platform, Pressable, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+
+function isAbortError(error: unknown): boolean {
+  return error instanceof Error && error.name === "AbortError";
+}
 
 const ACCEPTED_PICKER_TYPES = [
   "audio/mpeg",
@@ -69,6 +75,13 @@ const S3UploadForm: React.FC = () => {
   const [outcome, setOutcome] = useState<UploadOutcome>("idle");
   const [errorMessage, setErrorMessage] = useState<string | undefined>();
   const [createdPostId, setCreatedPostId] = useState<number | null>(null);
+  const [cancelConfirmVisible, setCancelConfirmVisible] = useState(false);
+  const sessionRef = useRef(0);
+  const uploadAbortRef = useRef<AbortController | null>(null);
+
+  const isCurrentSession = useCallback((session: number): boolean => {
+    return session === sessionRef.current;
+  }, []);
 
   const goTo = useCallback((next: UploadStep) => {
     void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
@@ -76,6 +89,10 @@ const S3UploadForm: React.FC = () => {
   }, []);
 
   const resetFlow = useCallback(() => {
+    sessionRef.current += 1;
+    uploadAbortRef.current?.abort();
+    uploadAbortRef.current = null;
+    setCancelConfirmVisible(false);
     setStep(1);
     setTitle("");
     setDescription("");
@@ -89,12 +106,17 @@ const S3UploadForm: React.FC = () => {
   }, []);
 
   const pickFile = useCallback(async () => {
+    const session = sessionRef.current;
     try {
       setPicking(true);
       const result = await DocumentPicker.getDocumentAsync({
         multiple: false,
         type: [...ACCEPTED_PICKER_TYPES],
       });
+
+      if (!isCurrentSession(session)) {
+        return;
+      }
 
       if (result.canceled) {
         return;
@@ -124,6 +146,9 @@ const S3UploadForm: React.FC = () => {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       goTo(2);
     } catch (err) {
+      if (!isCurrentSession(session)) {
+        return;
+      }
       console.error(err);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       if (
@@ -138,9 +163,11 @@ const S3UploadForm: React.FC = () => {
         setOutcome("error");
       }
     } finally {
-      setPicking(false);
+      if (isCurrentSession(session)) {
+        setPicking(false);
+      }
     }
-  }, [goTo]);
+  }, [goTo, isCurrentSession]);
 
   const uploadFile = useCallback(async () => {
     if (uploading) {
@@ -159,22 +186,37 @@ const S3UploadForm: React.FC = () => {
       return;
     }
 
+    const session = sessionRef.current;
+    const controller = new AbortController();
+    uploadAbortRef.current = controller;
+
     try {
       setUploading(true);
       void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       assertSafeFilename(file.name);
 
-      const { objectKey, url: presignedUrl } = await service.getPresignedUrl({
-        filename: file.name,
-        contentType: file.mimeType,
-      });
+      const { objectKey, url: presignedUrl } = await service.getPresignedUrl(
+        {
+          filename: file.name,
+          contentType: file.mimeType,
+        },
+        controller.signal,
+      );
+
+      if (!isCurrentSession(session)) {
+        return;
+      }
 
       let blob: Blob | undefined;
       if (Platform.OS === "web") {
         blob = file.file ?? undefined;
       } else {
-        const response = await fetch(file.uri);
+        const response = await fetch(file.uri, { signal: controller.signal });
         blob = await response.blob();
+      }
+
+      if (!isCurrentSession(session)) {
+        return;
       }
 
       if (!blob) {
@@ -185,23 +227,38 @@ const S3UploadForm: React.FC = () => {
         presignedUrl,
         mimeType: file.mimeType,
         blob,
+        signal: controller.signal,
       });
+
+      if (!isCurrentSession(session)) {
+        return;
+      }
 
       if (!uploadResult.ok) {
         throw new Error("Failed to upload file to storage");
       }
 
-      const created = await service.createNewPost({
-        title: title.trim(),
-        description: description.trim(),
-        key: objectKey,
-        tags,
-      });
+      const created = await service.createNewPost(
+        {
+          title: title.trim(),
+          description: description.trim(),
+          key: objectKey,
+          tags,
+        },
+        controller.signal,
+      );
+
+      if (!isCurrentSession(session)) {
+        return;
+      }
 
       setCreatedPostId(created.id);
       setOutcome("success");
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     } catch (err) {
+      if (!isCurrentSession(session) || isAbortError(err)) {
+        return;
+      }
       console.error(err);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       if (
@@ -216,9 +273,14 @@ const S3UploadForm: React.FC = () => {
       }
       setOutcome("error");
     } finally {
-      setUploading(false);
+      if (uploadAbortRef.current === controller) {
+        uploadAbortRef.current = null;
+      }
+      if (isCurrentSession(session)) {
+        setUploading(false);
+      }
     }
-  }, [file, service, title, description, tags, uploading]);
+  }, [file, service, title, description, tags, uploading, isCurrentSession]);
 
   const onCloseSuccess = useCallback(() => {
     const songId = createdPostId;
@@ -252,9 +314,44 @@ const S3UploadForm: React.FC = () => {
     });
   }, []);
 
+  const onPressCancel = useCallback(() => {
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    setCancelConfirmVisible(true);
+  }, []);
+
+  const onDismissCancel = useCallback(() => {
+    setCancelConfirmVisible(false);
+  }, []);
+
+  const onConfirmCancel = useCallback(() => {
+    Keyboard.dismiss();
+    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    resetFlow();
+  }, [resetFlow]);
+
+  const resultModalVisible = outcome === "success" || outcome === "error";
+
   return (
     <SafeAreaView style={styles.container}>
-      <Header text={"Show us what you got"} />
+      <Header
+        text={"Show us what you got"}
+        action={
+          resultModalVisible ? undefined : (
+            <Pressable
+              style={({ pressed }) => [
+                styles.cancelButton,
+                pressed ? styles.cancelButtonPressed : null,
+              ]}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel upload"
+              onPress={onPressCancel}
+            >
+              <ThemedText type="label">Cancel</ThemedText>
+            </Pressable>
+          )
+        }
+      />
       <UploadStepShell step={step}>
         {step === 1 && <StepPickFile picking={picking} onPickFile={pickFile} />}
         {step === 2 && file && (
@@ -300,6 +397,11 @@ const S3UploadForm: React.FC = () => {
         onRestart={onRestart}
         onDismissError={onDismissError}
       />
+      <UploadCancelModal
+        visible={cancelConfirmVisible}
+        onConfirm={onConfirmCancel}
+        onDismiss={onDismissCancel}
+      />
     </SafeAreaView>
   );
 };
@@ -311,5 +413,18 @@ const styles = StyleSheet.create({
     flex: 1,
     paddingHorizontal: Spacing.lg,
     backgroundColor: Palette.obsidian,
+  },
+  cancelButton: {
+    minHeight: 34,
+    paddingHorizontal: Spacing.md,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 1,
+    borderColor: Palette.hairline,
+    backgroundColor: Palette.surface,
+  },
+  cancelButtonPressed: {
+    borderColor: Palette.acid,
+    backgroundColor: Palette.elevated,
   },
 });
