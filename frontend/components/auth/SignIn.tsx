@@ -92,6 +92,12 @@ export default function SignIn() {
               console.log("Confirm sign up");
               setShowConfirmation(true);
               setIsLoading(false);
+              return;
+            }
+            if (response.nextStep.signInStep === "RESET_PASSWORD") {
+              setIsLoading(false);
+              toForgotPassword();
+              return;
             }
             if (response.isSignedIn == true) router.push("/profile");
           } catch (e: any) {

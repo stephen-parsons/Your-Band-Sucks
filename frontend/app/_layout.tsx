@@ -20,6 +20,8 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { AWSConfig } from "@/app.config";
 import { AppUserProvider } from "@/components/AppUserProvider";
 import { AuthContainer } from "@/components/auth/AuthContainer";
+import ConfirmResetPassword from "@/components/auth/ConfirmResetPassword";
+import ForgotPassword from "@/components/auth/ForgotPassword";
 import SignIn from "@/components/auth/SignIn";
 import SignUp from "@/components/auth/SignUp";
 import PageLoader from "@/components/PageLoader";
@@ -90,6 +92,8 @@ export default function RootLayout() {
                   components={{
                     SignIn: SignIn,
                     SignUp: SignUp,
+                    ForgotPassword: ForgotPassword,
+                    ConfirmResetPassword: ConfirmResetPassword,
                   }}
                 >
                   <AuthProvider>

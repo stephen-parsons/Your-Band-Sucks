@@ -5,7 +5,13 @@ import {
 import type { ReactElement, ReactNode } from "react";
 import { View, type StyleProp, type ViewStyle } from "react-native";
 
-const CUSTOM_AUTH_ROUTES = new Set(["signIn", "signUp", "confirmSignUp"]);
+const CUSTOM_AUTH_ROUTES = new Set([
+  "signIn",
+  "signUp",
+  "confirmSignUp",
+  "forgotPassword",
+  "confirmResetPassword",
+]);
 
 interface AuthContainerProps {
   children?: ReactNode;
