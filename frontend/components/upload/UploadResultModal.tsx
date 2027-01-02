@@ -1,12 +1,20 @@
 import { ThemedText } from "@/components/themed-text";
+import { Button, ButtonText } from "@/components/ui/Button";
+import { modalStyles } from "@/components/ui/Surface";
+import { reveal } from "@/constants/motion";
+import { Palette, Spacing } from "@/constants/theme";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { useState } from "react";
 import { Modal, StyleSheet, View } from "react-native";
 import Animated from "react-native-reanimated";
-import { Button, ButtonText } from "@/components/ui/Button";
-import { reveal } from "@/constants/motion";
-import { modalStyles } from "@/components/ui/Surface";
-import { Palette, Spacing } from "@/constants/theme";
 import { UploadOutcome } from "./constants";
+
+type VisibleUploadOutcome = Exclude<UploadOutcome, "idle">;
+
+interface PresentedUploadResult {
+  outcome: VisibleUploadOutcome;
+  errorMessage?: string;
+}
 
 interface UploadResultModalProps {
   outcome: UploadOutcome;
@@ -24,7 +32,25 @@ export function UploadResultModal({
   onDismissError,
 }: UploadResultModalProps) {
   const visible = outcome === "success" || outcome === "error";
-  const isSuccess = outcome === "success";
+  const [presented, setPresented] = useState<PresentedUploadResult>({
+    outcome: "success",
+  });
+
+  // Keep the last visible card while the Modal fade-out runs after idle.
+  if (
+    visible &&
+    (presented.outcome !== outcome ||
+      (outcome === "error" && presented.errorMessage !== errorMessage))
+  ) {
+    setPresented({
+      outcome,
+      errorMessage: outcome === "error" ? errorMessage : undefined,
+    });
+  }
+
+  const displayOutcome = visible ? outcome : presented.outcome;
+  const displayErrorMessage = visible ? errorMessage : presented.errorMessage;
+  const isSuccess = displayOutcome === "success";
 
   return (
     <Modal
@@ -49,7 +75,7 @@ export function UploadResultModal({
           <ThemedText type="muted">
             {isSuccess
               ? "Your track is live. Head to your profile to see it in Recently uploaded."
-              : errorMessage ||
+              : displayErrorMessage ||
                 "Something went wrong while uploading. You can try again from the start."}
           </ThemedText>
 
