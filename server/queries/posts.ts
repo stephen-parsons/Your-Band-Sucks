@@ -198,6 +198,16 @@ export interface CreateSongInput {
   tags: string[];
 }
 
+export async function findSongAudioKey(
+  songId: number,
+): Promise<string | null> {
+  const song = await prisma.song.findUnique({
+    where: { id: songId },
+    select: { key: true },
+  });
+  return song?.key ?? null;
+}
+
 export async function createSong({
   description,
   title,

@@ -1,4 +1,4 @@
-import { BUCKETS, createPresignedUrlWithClientGET } from "../service/S3Service";
+import { BUCKETS, createPresignedGetUrl } from "../service/S3Service";
 
 /**
  * A post row that still includes the S3 object key and optional like status
@@ -17,6 +17,7 @@ export type SerializedPost<T extends PostToSerialize = PostToSerialize> = Omit<
   "key" | "like" | "likeVersion"
 > & {
   url: string;
+  urlExpiresAt: string;
   like: string | undefined;
 };
 
@@ -27,7 +28,7 @@ async function serializePost<T extends PostToSerialize>(
   post: T,
 ): Promise<SerializedPost<T>> {
   // todo: get presignedUrls from cloudfront — cheaper/faster than s3 presign urls
-  const url = await createPresignedUrlWithClientGET({
+  const { url, expiresAt } = await createPresignedGetUrl({
     key: post.key,
     bucket: BUCKETS.audioFiles,
   });
@@ -35,6 +36,7 @@ async function serializePost<T extends PostToSerialize>(
   return {
     ...(rest as Omit<T, "key" | "like" | "likeVersion">),
     url,
+    urlExpiresAt: expiresAt,
     like: like?.toLocaleLowerCase(),
   };
 }

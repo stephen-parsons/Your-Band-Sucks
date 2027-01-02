@@ -1,4 +1,5 @@
 import { FontSize, Palette, Spacing } from "@/constants/theme";
+import useAudioUrl from "@/hooks/use-audio-url";
 import { usePostPlayback } from "@/hooks/use-post-playback";
 import { useVotePrompt, VotePromptConfig } from "@/hooks/use-vote-prompt";
 import { Post } from "@/service/posts";
@@ -126,6 +127,7 @@ interface AudioPostProps extends Post {
 
 const AudioPostComponent: React.FC<AudioPostProps> = ({
   url,
+  urlExpiresAt,
   title,
   description,
   image,
@@ -136,6 +138,11 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
   likeDisabled = false,
   pageHeight,
 }) => {
+  const { url: playbackUrl, ensureFreshUrl } = useAudioUrl({
+    songId: id,
+    url,
+    urlExpiresAt,
+  });
   const {
     session,
     status,
@@ -153,7 +160,41 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
     onPositionChange,
     onError,
   } = usePostPlayback(id);
-  const control = PLAY_CONTROLS[status];
+  const [isRenewingUrl, setIsRenewingUrl] = useState(false);
+  const displayStatus: PlaybackStatus = isRenewingUrl ? "loading" : status;
+  const control = PLAY_CONTROLS[displayStatus];
+
+  const handleToggle = useCallback((): void => {
+    if (displayStatus === "loading") return;
+    if (displayStatus === "playing" || displayStatus === "buffering") {
+      toggle();
+      return;
+    }
+
+    void (async (): Promise<void> => {
+      setIsRenewingUrl(true);
+      try {
+        const previousUrl = playbackUrl;
+        const nextUrl = await ensureFreshUrl();
+        // A paused player keeps the URL it mounted with. The new key remounts it.
+        if (status === "paused" && nextUrl !== previousUrl) {
+          return;
+        }
+        toggle();
+      } catch (error) {
+        onError(error instanceof Error ? error : new Error(String(error)));
+      } finally {
+        setIsRenewingUrl(false);
+      }
+    })();
+  }, [
+    displayStatus,
+    ensureFreshUrl,
+    onError,
+    playbackUrl,
+    status,
+    toggle,
+  ]);
   const canSeek = session !== null && duration > 0;
   const [hasVoted, setHasVoted] = useState(false);
   const [isFeedbackOpen, setIsFeedbackOpen] = useState(false);
@@ -255,9 +296,10 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
       >
         {session ? (
           <AudioPostPlayer
+            key={playbackUrl}
             ref={playerRef}
             session={session}
-            url={url}
+            url={playbackUrl}
             onStatusChange={onStatusChange}
             onDurationChange={onDurationChange}
             onPositionChange={onPositionChange}
@@ -285,7 +327,9 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
         ) : (
           <View style={styles.visualizer}>
             <AudioVisualizer
-              isPlaying={status === "playing" || status === "buffering"}
+              isPlaying={
+                displayStatus === "playing" || displayStatus === "buffering"
+              }
               analyser={session?.graph.analyser ?? null}
             />
           </View>
@@ -295,13 +339,13 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
           <View style={styles.actions}>
             <Animated.View style={[styles.playAction, promptScaleStyle]}>
               <Button
-                onPress={toggle}
+                onPress={handleToggle}
                 accessibilityLabel={
-                  status === "error"
+                  displayStatus === "error"
                     ? "Audio failed to load. Retry"
                     : control.label
                 }
-                accessibilityState={{ busy: isLoaderStatus(status) }}
+                accessibilityState={{ busy: isLoaderStatus(displayStatus) }}
               >
                 {isPromptEnabled ? (
                   <VotePromptHighlight
@@ -309,7 +353,7 @@ const AudioPostComponent: React.FC<AudioPostProps> = ({
                     variant="play"
                   />
                 ) : null}
-                {isLoaderStatus(status) ? (
+                {isLoaderStatus(displayStatus) ? (
                   <LoaderIcon color={ButtonForeground.primary} />
                 ) : (
                   <MaterialCommunityIcons

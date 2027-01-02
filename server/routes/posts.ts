@@ -12,6 +12,7 @@ import {
 import {
     createSong,
     FeedSongResult,
+    findSongAudioKey,
     getRecommendedFeed,
     recordVote,
 } from "../queries/posts";
@@ -28,7 +29,11 @@ import {
 } from "../redis/leaderboard";
 import { delCacheItem } from "../redis/redis";
 import { serializePosts } from "../serializers/posts";
-import { BUCKETS, createPresignedUrlWithClientPUT } from "../service/S3Service";
+import {
+    BUCKETS,
+    createPresignedGetUrl,
+    createPresignedUrlWithClientPUT,
+} from "../service/S3Service";
 import { assertSafeFilename, UnsafeFilenameError } from "../util/filename";
 import { moduleLogger } from "../util/logger";
 import {
@@ -38,8 +43,15 @@ import {
 import feedbackRouter from "./feedback";
 
 const DEFAULT_POST_LIMIT = 15;
+const MAX_INT4 = 2147483647;
 
 const postsLogger = moduleLogger("posts", { devOnly: false });
+
+function parseSongId(value: unknown): number | null {
+  if (typeof value !== "string" || !/^[1-9]\d{0,9}$/.test(value)) return null;
+  const id = Number(value);
+  return id <= MAX_INT4 ? id : null;
+}
 
 const router = express.Router();
 
@@ -210,6 +222,29 @@ router.get("/least-liked", async (_req, res) => {
   } catch (error) {
     postsLogger.error(error);
     res.status(500).json({ error: "Failed to fetch least-liked" });
+  }
+});
+
+router.get("/:songId/audio-url", async (req: AuthenticatedRequest, res) => {
+  const songId = parseSongId(req.params.songId);
+  if (songId === null) {
+    return res.status(400).json({ error: "Invalid song id" });
+  }
+
+  try {
+    const key = await findSongAudioKey(songId);
+    if (!key) {
+      return res.status(404).json({ error: "Song not found" });
+    }
+
+    const { url, expiresAt } = await createPresignedGetUrl({
+      key,
+      bucket: BUCKETS.audioFiles,
+    });
+    res.status(200).json({ url, urlExpiresAt: expiresAt });
+  } catch (error) {
+    postsLogger.error(error);
+    res.status(500).json({ error: "Failed to refresh audio url" });
   }
 });
 

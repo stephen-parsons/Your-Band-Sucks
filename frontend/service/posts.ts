@@ -40,6 +40,8 @@ export interface Post {
    * Presigned s3 url from the server
    */
   url: string;
+  /** ISO timestamp for when `url` expires. Missing on older cached payloads. */
+  urlExpiresAt?: string;
   title: string;
   description: string;
   image?: string;
@@ -79,6 +81,11 @@ export interface CreateFeedbackResponse {
   remaining: number;
 }
 
+export interface AudioUrlResponse {
+  url: string;
+  urlExpiresAt: string;
+}
+
 const FEEDBACK_TIMEOUT_MS = 15000;
 
 export type Like = "like" | "dislike";
@@ -108,6 +115,10 @@ export class PostService extends ApiService {
   //todo: pagination
   public async getPosts(): Promise<Posts> {
     return this.fetch<Posts>("/posts");
+  }
+
+  public async getAudioUrl(songId: number): Promise<AudioUrlResponse> {
+    return this.fetch<AudioUrlResponse>(`/posts/${songId}/audio-url`);
   }
 
   public async getTags(): Promise<Tag[]> {

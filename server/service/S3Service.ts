@@ -11,7 +11,12 @@ import { credentials } from "./IdentityService";
 export const REGION = config.aws.region;
 export const BUCKETS = config.aws.bucket;
 //in seconds
-const URL_EXPIRATION = 3600;
+export const PRESIGNED_URL_EXPIRATION_SECONDS = 3600;
+
+export interface PresignedGetUrl {
+  url: string;
+  expiresAt: string;
+}
 
 interface PreSignedUrlRequestParams extends S3RequestParams {
   contentType?: string;
@@ -37,11 +42,24 @@ export async function createPresignedUrlWithClientPUT({
       Key: key,
       ContentType: contentType,
     });
-    return await getSignedUrl(client, command, { expiresIn: URL_EXPIRATION });
+    return await getSignedUrl(client, command, {
+      expiresIn: PRESIGNED_URL_EXPIRATION_SECONDS,
+    });
   } catch (e: any) {
     console.error(e);
     throw new Error(e);
   }
+}
+
+export async function createPresignedGetUrl({
+  bucket,
+  key,
+}: PreSignedUrlRequestParams): Promise<PresignedGetUrl> {
+  const expiresAt = new Date(
+    Date.now() + PRESIGNED_URL_EXPIRATION_SECONDS * 1000,
+  ).toISOString();
+  const url = await createPresignedUrlWithClientGET({ bucket, key });
+  return { url, expiresAt };
 }
 
 //todo: deprecate in favor of cloudfront urls
@@ -54,7 +72,9 @@ export async function createPresignedUrlWithClientGET({
       Bucket: bucket,
       Key: key,
     });
-    return await getSignedUrl(client, command, { expiresIn: URL_EXPIRATION });
+    return await getSignedUrl(client, command, {
+      expiresIn: PRESIGNED_URL_EXPIRATION_SECONDS,
+    });
   } catch (e: any) {
     console.error(e);
     throw new Error(e);
