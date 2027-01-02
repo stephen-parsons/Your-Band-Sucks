@@ -13,11 +13,15 @@ export default function usePresignedUrl(
   const [isLoading, setIsLoading] = useState(false);
 
   useEffect(() => {
-    async function getPresignedUrl(key: string) {
+    let cancelled = false;
+
+    async function getPresignedUrl(nextKey: string): Promise<void> {
       try {
         setIsLoading(true);
-        const url = await getUrl({
-          path: key,
+        setError(null);
+        setUrl(null);
+        const result = await getUrl({
+          path: nextKey,
           options: {
             bucket,
             // Optional: validate existence and customize URL expiry
@@ -25,16 +29,34 @@ export default function usePresignedUrl(
             expiresIn: expiration || DEFAULT_PRESIGNED_URL_EXPIRATION,
           },
         });
-        setIsLoading(false);
-        setUrl(url.url.toString());
+        if (cancelled) {
+          return;
+        }
+        setUrl(result.url.toString());
       } catch (e) {
         console.error(e);
-        setError(e as Error);
-        setIsLoading(false);
+        if (!cancelled) {
+          setError(e as Error);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     }
-    if (key && !url && !isLoading && !error) getPresignedUrl(key);
-  }, [error, url, isLoading]);
+
+    if (key) {
+      void getPresignedUrl(key);
+    } else {
+      setUrl(null);
+      setError(null);
+      setIsLoading(false);
+    }
+
+    return () => {
+      cancelled = true;
+    };
+  }, [bucket, expiration, key]);
 
   return { url, error, isLoading };
 }

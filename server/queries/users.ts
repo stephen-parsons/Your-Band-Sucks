@@ -221,12 +221,68 @@ export async function clearUserAvatar(userId: number) {
       id: userId,
     },
     data: {
-      avatar: {
-        set: undefined,
-      },
+      avatar: "",
     },
     select: {
       id: true,
+      avatar: true,
     },
+  });
+}
+
+interface SongAuthor {
+  name: string;
+  avatar: string | null;
+}
+
+function songAuthor(song: { id: number }): SongAuthor | null {
+  if (!("user" in song) || typeof song.user !== "object" || song.user === null) {
+    return null;
+  }
+  const user = song.user as { name?: unknown; avatar?: unknown };
+  if (typeof user.name !== "string") {
+    return null;
+  }
+  return {
+    name: user.name,
+    avatar: typeof user.avatar === "string" ? user.avatar : null,
+  };
+}
+
+/**
+ * Overlays current author names and avatars onto cached profile song lists.
+ */
+export async function refreshSongAuthors<T extends { id: number }>(
+  songs: T[],
+): Promise<T[]> {
+  if (songs.length === 0) {
+    return songs;
+  }
+
+  const authors = await prisma.song.findMany({
+    where: { id: { in: songs.map((song) => song.id) } },
+    select: {
+      id: true,
+      user: { select: { name: true, avatar: true } },
+    },
+  });
+  const authorBySongId = new Map(
+    authors.map((song) => [song.id, song.user] as const),
+  );
+
+  return songs.map((song) => {
+    const currentAuthor = songAuthor(song);
+    const author = authorBySongId.get(song.id);
+    if (!currentAuthor || !author) {
+      return song;
+    }
+    return {
+      ...song,
+      user: {
+        ...currentAuthor,
+        name: author.name,
+        avatar: author.avatar,
+      },
+    };
   });
 }

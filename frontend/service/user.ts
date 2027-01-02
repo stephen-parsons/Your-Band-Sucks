@@ -73,8 +73,8 @@ export class UserService extends ApiService {
   }
 
   public async deleteAvatar(): Promise<unknown> {
-    return this.fetch<unknown>("/avatar/update/delete", {
-      method: "POST",
+    return this.fetch<unknown>("/users/avatar/delete", {
+      method: "DELETE",
     });
   }
 }

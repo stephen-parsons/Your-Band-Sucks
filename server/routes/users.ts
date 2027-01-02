@@ -1,5 +1,6 @@
 // server/routes/users.ts
 
+import { randomUUID } from "crypto";
 import express from "express";
 import { AuthenticatedRequest } from "..";
 import { cognitoAuthorizer } from "../authorizer";
@@ -13,6 +14,7 @@ import {
   getMostPopularSongs,
   getRecentlyLikedSongs,
   getRecentlyUploadedSongs,
+  refreshSongAuthors,
   updateUserAvatar,
 } from "../queries/users";
 import {
@@ -36,6 +38,36 @@ const usersLogger = moduleLogger("users", { devOnly: false });
 
 const router = express.Router();
 
+function isOwnedAvatarKey(
+  cognitoId: string | undefined,
+  key: unknown,
+): key is string {
+  if (!cognitoId || typeof key !== "string") {
+    return false;
+  }
+  const prefix = `${cognitoId}/`;
+  if (!key.startsWith(prefix)) {
+    return false;
+  }
+  const objectName = key.slice(prefix.length);
+  return (
+    objectName.length > 0 &&
+    !objectName.includes("/") &&
+    !objectName.includes("\\") &&
+    !objectName.includes("..")
+  );
+}
+
+async function deleteAvatarObject(key: string): Promise<void> {
+  if (!key) {
+    return;
+  }
+  await deleteS3Object({
+    bucket: config.aws.bucket.images,
+    key,
+  });
+}
+
 router.use(cognitoAuthorizer);
 
 /**
@@ -58,7 +90,10 @@ router.get("/current", async (req: AuthenticatedRequest, res) => {
       songs = await serializePosts(await getRecentlyUploadedSongs(user.id));
       await setCacheItem(cacheKey, songs);
     }
-    const songsWithRealtimeCounts = await serializeRealtimeLikeCounts(songs);
+    const songsWithCurrentAuthors = await refreshSongAuthors(songs);
+    const songsWithRealtimeCounts = await serializeRealtimeLikeCounts(
+      songsWithCurrentAuthors,
+    );
 
     const userTags = await findUserTagsByCognitoId(cognitoId!);
     const result = {
@@ -88,7 +123,10 @@ router.get("/current/popular-songs", async (req: AuthenticatedRequest, res) => {
       songs = await serializePosts(rawSongs);
       await setCacheItem(cacheKey, songs);
     }
-    const songsWithRealtimeCounts = await serializeRealtimeLikeCounts(songs);
+    const songsWithCurrentAuthors = await refreshSongAuthors(songs);
+    const songsWithRealtimeCounts = await serializeRealtimeLikeCounts(
+      songsWithCurrentAuthors,
+    );
     res.status(200).json(songsWithRealtimeCounts);
   } catch (e) {
     usersLogger.error(e);
@@ -109,7 +147,10 @@ router.get("/current/liked-songs", async (req: AuthenticatedRequest, res) => {
       songs = await serializePosts(rawSongs);
       await setCacheItem(cacheKey, songs);
     }
-    const songsWithRealtimeCounts = await serializeRealtimeLikeCounts(songs);
+    const songsWithCurrentAuthors = await refreshSongAuthors(songs);
+    const songsWithRealtimeCounts = await serializeRealtimeLikeCounts(
+      songsWithCurrentAuthors,
+    );
     res.status(200).json(songsWithRealtimeCounts);
   } catch (e) {
     usersLogger.error(e);
@@ -149,7 +190,7 @@ router.post("/new", async (req, res) => {
 
 /**
  * Generates a pre-signed url for uploading an avatar.
- * S3 object keys use `{cognitoId}/{filename}`.
+ * S3 object keys use `{cognitoId}/{uuid}-{filename}`.
  */
 router.post(
   "/avatar/pre-signed-url",
@@ -164,7 +205,7 @@ router.post(
         contentType: string;
       } = req.body;
       assertSafeFilename(filename);
-      const key = `${cognitoId}/${filename}`;
+      const key = `${cognitoId}/${randomUUID()}-${filename}`;
       const bucket = config.aws.bucket.images;
       const url = await createPresignedUrlWithClientPUT({
         bucket,
@@ -191,9 +232,20 @@ router.post("/avatar/update", async (req: AuthenticatedRequest, res) => {
   const userId = req.userId!;
   try {
     const { key }: { key: string } = req.body;
+    if (!isOwnedAvatarKey(req.cognitoId, key)) {
+      return res.status(400).json({ error: "Invalid avatar key" });
+    }
 
-    const nawAvatar = await updateUserAvatar(userId, key);
-    res.status(200).json(nawAvatar);
+    const currentUser = await findUserAvatar(userId);
+    const updatedAvatar = await updateUserAvatar(userId, key);
+    if (currentUser?.avatar && currentUser.avatar !== key) {
+      try {
+        await deleteAvatarObject(currentUser.avatar);
+      } catch (deleteError) {
+        usersLogger.error(deleteError);
+      }
+    }
+    res.status(200).json(updatedAvatar);
   } catch (e: any) {
     usersLogger.error(e);
     res.status(500).json({ error: "Failed to update avatar" });
@@ -203,7 +255,7 @@ router.post("/avatar/update", async (req: AuthenticatedRequest, res) => {
 /**
  * Deletes the current avatar for a user
  */
-router.post("/avatar/update/delete", async (req: AuthenticatedRequest, res) => {
+router.delete("/avatar/delete", async (req: AuthenticatedRequest, res) => {
   const userId = req.userId!;
   try {
     const currentUser = await findUserAvatar(userId);
@@ -211,12 +263,12 @@ router.post("/avatar/update/delete", async (req: AuthenticatedRequest, res) => {
     if (!currentUser?.avatar)
       throw new Error("User doesn't have an avatar to delete!");
 
-    await deleteS3Object({
-      bucket: config.aws.bucket.images,
-      key: currentUser?.avatar,
-    });
-
     const newUser = await clearUserAvatar(userId);
+    try {
+      await deleteAvatarObject(currentUser.avatar);
+    } catch (deleteError) {
+      usersLogger.error(deleteError);
+    }
     res.status(200).json(newUser);
   } catch (e: any) {
     usersLogger.error(e);
