@@ -30,18 +30,22 @@ import Animated, {
 
 const TIMING = { duration: Motion.base, easing: RevealEasing };
 
+const toInputValue = (value: unknown): string =>
+  typeof value === "string" ? value : "";
+
 const AnimatedTextInput = ({
   label,
   value,
   error,
   onChangeText,
+  onChange,
   isPassword,
   onFocus,
   onBlur,
   ...props
 }: {
   label: string;
-  value: any;
+  value?: string | null;
   error?: string;
   isPassword?: boolean;
 } & TextInputProps) => {
@@ -50,15 +54,16 @@ const AnimatedTextInput = ({
     "textInputBackgroundColor",
   );
   const [showPassword, setShowPassword] = useState(false);
+  const textValue = toInputValue(value);
 
-  const animation = useSharedValue(value ? 1 : 0);
+  const animation = useSharedValue(textValue ? 1 : 0);
   const focus = useSharedValue(0);
 
   useEffect(() => {
-    if (value) {
+    if (textValue) {
       animation.set(withTiming(1, TIMING));
     }
-  }, [value, animation]);
+  }, [textValue, animation]);
 
   const labelStyle = useAnimatedStyle(() => ({
     transform: [
@@ -80,9 +85,33 @@ const AnimatedTextInput = ({
     onFocus?.(event);
   };
 
+  const emitChange = (nextValue: unknown): void => {
+    onChangeText?.(toInputValue(nextValue));
+  };
+
+  const handleChangeText = (text: string): void => {
+    emitChange(text);
+  };
+
+  const handleChange: NonNullable<TextInputProps["onChange"]> = (event) => {
+    emitChange(event.nativeEvent.text);
+    onChange?.(event);
+  };
+
+  const readNativeText = (nativeEvent: { text?: string }): string =>
+    toInputValue(nativeEvent.text ?? textValue);
+
+  const handleEndEditing: NonNullable<TextInputProps["onEndEditing"]> = (
+    event,
+  ) => {
+    emitChange(readNativeText(event.nativeEvent));
+  };
+
   const handleBlur: NonNullable<TextInputProps["onBlur"]> = (event) => {
+    const nextValue = readNativeText(event.nativeEvent as { text?: string });
     focus.set(withTiming(0, TIMING));
-    animation.set(withTiming(value ? 1 : 0, TIMING));
+    animation.set(withTiming(nextValue ? 1 : 0, TIMING));
+    emitChange(nextValue);
     onBlur?.(event);
   };
 
@@ -121,13 +150,15 @@ const AnimatedTextInput = ({
             accessibilityLabel={label}
             selectionColor={Palette.acid}
             keyboardAppearance="dark"
-            value={value}
-            onChangeText={onChangeText}
+            value={textValue}
             secureTextEntry={isPassword && !showPassword}
             autoCapitalize={"none"}
             {...props}
             onFocus={handleFocus}
             onBlur={handleBlur}
+            onEndEditing={handleEndEditing}
+            onChangeText={handleChangeText}
+            onChange={handleChange}
           />
 
           {isPassword ? (

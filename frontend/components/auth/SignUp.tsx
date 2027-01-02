@@ -24,6 +24,15 @@ const newPasswordProps: TextInputProps = {
   importantForAutofill: "yes",
 };
 
+// iOS treats the second secure field as an identity field and offers
+// username/email chips even when it is marked as a new password.
+const confirmPasswordProps: TextInputProps = {
+  autoCorrect: false,
+  textContentType: "oneTimeCode",
+  autoComplete: "off",
+  importantForAutofill: "no",
+};
+
 const fieldInputProps: Record<string, TextInputProps> = {
   email: {
     autoCorrect: false,
@@ -36,12 +45,12 @@ const fieldInputProps: Record<string, TextInputProps> = {
   username: {
     autoCorrect: false,
     autoCapitalize: "none",
-    textContentType: "username",
-    autoComplete: "username",
-    importantForAutofill: "yes",
+    textContentType: "none",
+    autoComplete: "off",
+    importantForAutofill: "no",
   },
   password: newPasswordProps,
-  "confirm password": newPasswordProps,
+  "confirm password": confirmPasswordProps,
 };
 
 export default function SignUp() {
@@ -54,18 +63,18 @@ export default function SignUp() {
   const [error, setError] = useState(false);
   const fields = [
     {
-      name: "email",
+      name: "email" as const,
       rules: {
         required: "We need to know who you are!",
         pattern: {
           value: /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/,
-          message: "Come on man, that's not email!",
+          message: "Come on man, that's not an email!",
         },
       },
     },
-    { name: "username", rules: { required: "Just for fun!" } },
+    { name: "username" as const, rules: { required: "Just for fun!" } },
     {
-      name: "password",
+      name: "password" as const,
       rules: {
         required: "Make it a good one!",
         pattern: {
@@ -77,9 +86,9 @@ export default function SignUp() {
       },
     },
     {
-      name: "confirm password",
+      name: "confirm password" as const,
       rules: {
-        required: "Make sure you got it right",
+        required: "Make sure you've got it right",
         validate: (value: string) =>
           value === getValues().password || "Passwords do not match",
       },
@@ -87,9 +96,17 @@ export default function SignUp() {
   ];
   const {
     control,
-    formState: { errors, isValid },
+    formState: { errors, isValid, touchedFields },
     getValues,
-  } = useForm({ mode: "onChange" });
+  } = useForm({
+    mode: "onChange",
+    defaultValues: {
+      email: "",
+      username: "",
+      password: "",
+      "confirm password": "",
+    },
+  });
 
   if (showConfirmation) {
     return <ConfirmSignUp username={getValues().username} />;
@@ -104,15 +121,19 @@ export default function SignUp() {
             name={name}
             rules={rules}
             key={name}
-            render={({ field: { value, onChange } }) => {
+            render={({ field: { value, onChange, onBlur } }) => {
               const isPassword =
                 name === "password" || name === "confirm password";
+              const fieldError = errors[name]?.message?.toString();
               return (
                 <AnimatedTextInput
-                  error={errors[name]?.message?.toString()}
-                  onChangeText={onChange}
+                  error={touchedFields[name] ? fieldError : undefined}
+                  onChangeText={(text: string) =>
+                    onChange(typeof text === "string" ? text : "")
+                  }
+                  onBlur={onBlur}
                   key={name}
-                  value={value}
+                  value={value ?? ""}
                   label={name}
                   isPassword={isPassword}
                   {...fieldInputProps[name]}
@@ -161,7 +182,7 @@ export default function SignUp() {
           <ThemedText type="label">Back to sign in</ThemedText>
         </LinkButton>
         <LinkButton onPress={toForgotPassword}>
-          <ThemedText type="label">I forgot my Password</ThemedText>
+          <ThemedText type="label">I forgot my password</ThemedText>
         </LinkButton>
       </LinksContainer>
     </AuthShell>

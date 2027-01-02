@@ -66,7 +66,7 @@ export default function ConfirmSignUp({
   );
 
   return (
-    <AuthShell visible={isModalVisible} title="Let's make we got it right">
+    <AuthShell visible={isModalVisible} title="Let's make sure we got it right">
       <View style={authStyles.fields}>
         {fields.map(({ name, rules, defaultValue }) => (
           <Controller
