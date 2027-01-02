@@ -4,6 +4,7 @@ import * as iam from "aws-cdk-lib/aws-iam";
 import * as secretsmanager from "aws-cdk-lib/aws-secretsmanager";
 import { Construct } from "constructs";
 import { CognitoResources } from "./cognito";
+import { CognitoEmailResources } from "./cognito-email";
 import { API_DOMAIN_NAME } from "./cross-account-dns";
 import { NetworkingResources } from "./networking";
 import { S3Resources } from "./s3";
@@ -15,6 +16,9 @@ export class MainBackendStack extends cdk.Stack {
     const { audioFilesBucket, imagesBucket } = new S3Resources(this, "S3");
 
     const cognito = new CognitoResources(this, "Cognito");
+    new CognitoEmailResources(this, "CognitoEmail", {
+      userPoolId: cognito.userPoolId,
+    });
 
     imagesBucket.grantRead(cognito.authenticatedRole);
 

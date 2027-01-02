@@ -1,4 +1,4 @@
-"""Custom resource: ACM DNS validation + optional ALB alias via cross-account Route53."""
+"""Custom resource: ACM DNS validation, ALB alias, and SES DKIM via cross-account Route53."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ logger.setLevel(logging.INFO)
 
 sts = boto3.client("sts")
 acm = boto3.client("acm")
+sesv2 = boto3.client("sesv2")
 
 
 def _assume_route53_client(role_arn: str, external_id: str) -> Any:
@@ -242,11 +243,94 @@ def handle_alias(event: dict[str, Any]) -> dict[str, Any]:
     return {"PhysicalResourceId": physical_id}
 
 
+def _normalize_record_name(name: str) -> str:
+    return name if name.endswith(".") else f"{name}."
+
+
+def _dkim_records(props: dict[str, Any]) -> list[tuple[str, str]]:
+    records: list[tuple[str, str]] = []
+    for index in (1, 2, 3):
+        name = str(props.get(f"RecordName{index}", "")).strip()
+        value = str(props.get(f"RecordValue{index}", "")).strip()
+        if not name or not value:
+            raise RuntimeError(f"Missing SES DKIM record {index}")
+        records.append((_normalize_record_name(name), value))
+    return records
+
+
+def handle_ses_dkim(event: dict[str, Any]) -> dict[str, Any]:
+    props = event["ResourceProperties"]
+    request_type = event["RequestType"]
+    role_arn = props["RoleArn"]
+    external_id = props["ExternalId"]
+    hosted_zone_id = props["HostedZoneId"]
+    identity_name = props["IdentityName"]
+    records = _dkim_records(props)
+    physical_id = f"ses-dkim:{identity_name}"
+    route53 = _assume_route53_client(role_arn, external_id)
+
+    if request_type == "Delete":
+        for record_name, _value in records:
+            _delete_record_if_exists(route53, hosted_zone_id, record_name, "CNAME")
+        return {"PhysicalResourceId": physical_id}
+
+    changes = [
+        {
+            "Action": "UPSERT",
+            "ResourceRecordSet": {
+                "Name": record_name,
+                "Type": "CNAME",
+                "TTL": 300,
+                "ResourceRecords": [{"Value": record_value}],
+            },
+        }
+        for record_name, record_value in records
+    ]
+    _upsert_record(
+        route53,
+        hosted_zone_id,
+        {
+            "Comment": "Subband SES DKIM",
+            "Changes": changes,
+        },
+    )
+    return {
+        "PhysicalResourceId": physical_id,
+        "Data": {"IdentityName": identity_name},
+    }
+
+
+def is_complete_ses_dkim(event: dict[str, Any]) -> dict[str, Any]:
+    if event["RequestType"] == "Delete":
+        return {"IsComplete": True}
+
+    identity_name = event["ResourceProperties"]["IdentityName"]
+    identity = sesv2.get_email_identity(EmailIdentity=identity_name)
+    verified = bool(identity.get("VerifiedForSendingStatus"))
+    dkim_status = (identity.get("DkimAttributes") or {}).get("Status")
+    logger.info(
+        "SES identity %s verified=%s dkim=%s",
+        identity_name,
+        verified,
+        dkim_status,
+    )
+    if dkim_status == "FAILED":
+        raise RuntimeError(f"SES DKIM verification failed for {identity_name}")
+    if verified:
+        return {
+            "IsComplete": True,
+            "Data": {"IdentityName": identity_name},
+        }
+    return {"IsComplete": False}
+
+
 def on_event(event: dict[str, Any], _context: Any) -> dict[str, Any]:
     logger.info("on_event: %s", json.dumps(event))
     resource = event["ResourceProperties"].get("ResourceKind", "Certificate")
     if resource == "Alias":
         return handle_alias(event)
+    if resource == "SesDkim":
+        return handle_ses_dkim(event)
     return handle_certificate(event)
 
 
@@ -255,4 +339,6 @@ def is_complete(event: dict[str, Any], _context: Any) -> dict[str, Any]:
     resource = event["ResourceProperties"].get("ResourceKind", "Certificate")
     if resource == "Alias":
         return {"IsComplete": True}
+    if resource == "SesDkim":
+        return is_complete_ses_dkim(event)
     return is_complete_certificate(event)
