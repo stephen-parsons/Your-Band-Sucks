@@ -12,10 +12,8 @@ import {
 import {
     createSong,
     FeedSongResult,
-    findLikeByUserAndSong,
     getRecommendedFeed,
-    updateSongLikeCount,
-    upsertLikeDislike,
+    recordVote,
 } from "../queries/posts";
 import {
     userLikedSongsCacheKey,
@@ -140,24 +138,21 @@ router.post("/like", async (req: AuthenticatedRequest, res) => {
       return res.status(400).json({ error: "songId must be a number" });
     }
     const type = liked ? "LIKE" : "DISLIKE";
-    const likeResult = await findLikeByUserAndSong(userId, songId);
-    if (likeResult?.type.toUpperCase() === type) {
+    const vote = await recordVote(userId, songId, type);
+    if (vote.status === "not_found") {
+      return res.status(404).json({ error: "Song not found" });
+    }
+    if (vote.status === "own_song") {
+      return res.status(403).json({ error: "You can't vote on your own song." });
+    }
+    if (vote.status === "unchanged") {
       throw new Error(`Song already liked: ${liked} by user: ${userId}`);
     }
-    const update = await upsertLikeDislike(userId, songId, type);
 
-    if (!update.updatedAt) {
-      throw new Error("UpdatedAt is null, this should never happen");
-    }
-
-    const incrementAmount =
-      update.createdAt.getTime() === update.updatedAt.getTime() ? 1 : 2;
-
-    const song = await updateSongLikeCount(songId, liked, incrementAmount);
+    const { song, likedSongsChanged } = vote;
 
     // Any vote can reorder the author's popular songs. The voter's liked songs
     // only change on a like, or when a previous like becomes a dislike.
-    const likedSongsChanged = liked || likeResult?.type === "LIKE";
     await Promise.all([
       zAddSongScore(song.id, song.likeCount),
       delCacheItem(userPopularSongsCacheKey(song.userId)),
@@ -173,7 +168,7 @@ router.post("/like", async (req: AuthenticatedRequest, res) => {
       user: song.user,
     });
 
-    if (liked && song.userId !== userId) {
+    if (liked) {
       notifySongLiked(song.userId, {
         songId: song.id,
         title: song.title,

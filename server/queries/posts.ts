@@ -223,56 +223,108 @@ export async function createSong({
   });
 }
 
-export async function findLikeByUserAndSong(userId: number, songId: number) {
-  return prisma.likeDislike.findUnique({
-    where: {
-      userId_songId: {
-        userId,
-        songId,
-      },
-    },
-  });
+export interface RecordedVoteSong {
+  id: number;
+  title: string;
+  likeCount: number;
+  userId: number;
+  user: {
+    name: string;
+    avatar: string;
+  };
 }
 
-export async function upsertLikeDislike(
+export type RecordVoteResult =
+  | {
+      status: "recorded";
+      song: RecordedVoteSong;
+      previousType: LikeType | null;
+      likedSongsChanged: boolean;
+    }
+  | { status: "not_found" }
+  | { status: "own_song" }
+  | { status: "unchanged" };
+
+interface LockedSongRow {
+  id: number;
+  userId: number;
+}
+
+const recordedVoteSongSelect = {
+  id: true,
+  title: true,
+  likeCount: true,
+  userId: true,
+  user: { select: { name: true, avatar: true } },
+} as const;
+
+/**
+ * Records a like or dislike and updates `likeCount` in one transaction.
+ * Locks the song row so concurrent votes on the same song run one at a time.
+ */
+export async function recordVote(
   userId: number,
   songId: number,
   type: LikeType,
-) {
-  return prisma.likeDislike.upsert({
-    where: {
-      userId_songId: {
-        userId,
-        songId,
-      },
-    },
-    update: { type },
-    create: { userId, songId, type },
-  });
-}
+): Promise<RecordVoteResult> {
+  return prisma.$transaction(async (tx): Promise<RecordVoteResult> => {
+    const lockedSongs = await tx.$queryRaw<LockedSongRow[]>`
+      SELECT id, "userId"
+      FROM "Song"
+      WHERE id = ${songId}
+      FOR UPDATE
+    `;
+    const lockedSong = lockedSongs[0];
+    if (!lockedSong) {
+      return { status: "not_found" };
+    }
+    if (lockedSong.userId === userId) {
+      return { status: "own_song" };
+    }
 
-export async function updateSongLikeCount(
-  songId: number,
-  liked: boolean,
-  incrementAmount: number,
-) {
-  return prisma.song.update({
-    where: {
-      id: songId,
-    },
-    data: {
-      likeCount: liked
-        ? {
-            increment: incrementAmount,
-          }
-        : { decrement: incrementAmount },
-    },
-    select: {
-      id: true,
-      title: true,
-      likeCount: true,
-      userId: true,
-      user: { select: { name: true, avatar: true } },
-    },
+    const existing = await tx.likeDislike.findUnique({
+      where: {
+        userId_songId: {
+          userId,
+          songId,
+        },
+      },
+      select: { id: true, type: true },
+    });
+    if (existing?.type === type) {
+      return { status: "unchanged" };
+    }
+
+    const previousType = existing?.type ?? null;
+    const incrementAmount = previousType === null ? 1 : 2;
+    const liked = type === LikeType.LIKE;
+
+    if (existing) {
+      await tx.likeDislike.update({
+        where: { id: existing.id },
+        data: { type },
+      });
+    } else {
+      await tx.likeDislike.create({
+        data: { userId, songId, type },
+      });
+    }
+
+    const song = await tx.song.update({
+      where: { id: songId },
+      data: {
+        likeCount: liked
+          ? { increment: incrementAmount }
+          : { decrement: incrementAmount },
+      },
+      select: recordedVoteSongSelect,
+    });
+
+    return {
+      status: "recorded",
+      song,
+      previousType,
+      likedSongsChanged: liked || previousType === LikeType.LIKE,
+    };
   });
 }
