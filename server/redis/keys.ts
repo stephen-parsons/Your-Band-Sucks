@@ -15,3 +15,6 @@ export function userRecentUploadsCacheKey(userId: number) {
 }
 
 export const LEADERBOARD_SONGS_KEY = "leaderboard:songs";
+export const LEADERBOARD_VERSIONS_KEY = "leaderboard:versions";
+export const LEADERBOARD_SEEDED_KEY = "leaderboard:seeded";
+export const LEADERBOARD_DIRTY_KEY = "leaderboard:dirty";

@@ -1,10 +1,80 @@
+import { randomUUID } from "crypto";
 import chalk from "chalk";
 import { fetchAllSongLikeCounts } from "../queries/leaderboard";
-import { LEADERBOARD_SONGS_KEY } from "./keys";
-import { client } from "./redis";
+import {
+  LEADERBOARD_DIRTY_KEY,
+  LEADERBOARD_SEEDED_KEY,
+  LEADERBOARD_SONGS_KEY,
+  LEADERBOARD_VERSIONS_KEY,
+} from "./keys";
+import { client, DEFAULT_EXPIRATION } from "./redis";
+
+const LEADERBOARD_TTL_SECONDS = DEFAULT_EXPIRATION;
+
+const APPLY_SCORE_SCRIPT = `
+  if redis.call('EXISTS', KEYS[3]) == 0 then
+    return 0
+  end
+  local current = redis.call('HGET', KEYS[2], ARGV[1])
+  if current and tonumber(current) >= tonumber(ARGV[3]) then
+    return 1
+  end
+  redis.call('ZADD', KEYS[1], ARGV[2], ARGV[1])
+  redis.call('HSET', KEYS[2], ARGV[1], ARGV[3])
+  local ttl = tonumber(ARGV[4])
+  if redis.call('TTL', KEYS[1]) < 0 then
+    redis.call('EXPIRE', KEYS[1], ttl)
+  end
+  if redis.call('TTL', KEYS[2]) < 0 then
+    redis.call('EXPIRE', KEYS[2], ttl)
+  end
+  return 2
+`;
+
+const SWAP_SEEDED_BOARD_SCRIPT = `
+  redis.call('DEL', KEYS[1], KEYS[2])
+  if redis.call('EXISTS', KEYS[3]) == 1 then
+    redis.call('RENAME', KEYS[3], KEYS[1])
+  end
+  if redis.call('EXISTS', KEYS[4]) == 1 then
+    redis.call('RENAME', KEYS[4], KEYS[2])
+  end
+  local ttl = tonumber(ARGV[1])
+  redis.call('SET', KEYS[5], '1', 'EX', ttl)
+  if redis.call('EXISTS', KEYS[1]) == 1 then
+    redis.call('EXPIRE', KEYS[1], ttl)
+  end
+  if redis.call('EXISTS', KEYS[2]) == 1 then
+    redis.call('EXPIRE', KEYS[2], ttl)
+  end
+  redis.call('DEL', KEYS[6])
+  return 1
+`;
 
 function isRedisReady(): boolean {
   return Boolean(client && client.isOpen && client.isReady);
+}
+
+async function markLeaderboardDirty(): Promise<void> {
+  try {
+    if (!isRedisReady() || !client) {
+      return;
+    }
+    await client.set(LEADERBOARD_DIRTY_KEY, "1");
+  } catch (error) {
+    console.error("Failed to mark leaderboard dirty:", error);
+  }
+}
+
+async function isLeaderboardCurrent(): Promise<boolean> {
+  if (!isRedisReady() || !client) {
+    return false;
+  }
+  const [seeded, dirty] = await Promise.all([
+    client.exists(LEADERBOARD_SEEDED_KEY),
+    client.exists(LEADERBOARD_DIRTY_KEY),
+  ]);
+  return seeded === 1 && dirty === 0;
 }
 
 /**
@@ -19,6 +89,9 @@ export async function zScoreSongLikeCount(
       console.warn(
         `Redis not ready. Skipping ZSCORE for song: ${chalk.cyan(songId)}`,
       );
+      return null;
+    }
+    if (!(await isLeaderboardCurrent())) {
       return null;
     }
     const score = await client.zScore(LEADERBOARD_SONGS_KEY, String(songId));
@@ -46,6 +119,9 @@ export async function zScoreSongLikeCounts(
       console.warn("Redis not ready. Skipping batch ZSCORE.");
       return scores;
     }
+    if (!(await isLeaderboardCurrent())) {
+      return scores;
+    }
 
     const results = await Promise.all(
       songIds.map((songId) =>
@@ -67,11 +143,13 @@ export async function zScoreSongLikeCounts(
 }
 
 /**
- * Sets absolute likeCount score for a song in the leaderboard ZSET.
+ * Sets absolute likeCount score for a song when the board is already seeded
+ * and the incoming version is newer than the stored one.
  */
 export async function zAddSongScore(
   songId: number,
   likeCount: number,
+  likeVersion: number,
 ): Promise<boolean> {
   try {
     if (!isRedisReady() || !client) {
@@ -80,14 +158,45 @@ export async function zAddSongScore(
       );
       return false;
     }
-    await client.zAdd(LEADERBOARD_SONGS_KEY, {
-      score: likeCount,
-      value: String(songId),
+    await client.eval(APPLY_SCORE_SCRIPT, {
+      keys: [
+        LEADERBOARD_SONGS_KEY,
+        LEADERBOARD_VERSIONS_KEY,
+        LEADERBOARD_SEEDED_KEY,
+      ],
+      arguments: [
+        String(songId),
+        String(likeCount),
+        String(likeVersion),
+        String(LEADERBOARD_TTL_SECONDS),
+      ],
     });
     return true;
   } catch (error) {
     console.error(`Failed to ZADD song ${songId}:`, error);
+    await markLeaderboardDirty();
     return false;
+  }
+}
+
+async function readRankedSongIds(
+  n: number,
+  reverse: boolean,
+): Promise<number[] | null> {
+  try {
+    if (!isRedisReady() || !client) {
+      return null;
+    }
+    if (!(await isLeaderboardCurrent())) {
+      return null;
+    }
+    const members = reverse
+      ? await client.zRange(LEADERBOARD_SONGS_KEY, 0, n - 1, { REV: true })
+      : await client.zRange(LEADERBOARD_SONGS_KEY, 0, n - 1);
+    return members.map((id) => Number(id));
+  } catch (error) {
+    console.error("Failed to read songs from ZSET:", error);
+    return null;
   }
 }
 
@@ -95,61 +204,84 @@ export async function zAddSongScore(
  * Returns song IDs ranked highest by likeCount (most liked first).
  */
 export async function zTopSongs(n: number): Promise<number[] | null> {
-  try {
-    if (!isRedisReady() || !client) {
-      return null;
-    }
-    const members = await client.zRange(LEADERBOARD_SONGS_KEY, 0, n - 1, {
-      REV: true,
-    });
-    return members.map((id) => Number(id));
-  } catch (error) {
-    console.error("Failed to read top songs from ZSET:", error);
-    return null;
-  }
+  return readRankedSongIds(n, true);
 }
 
 /**
  * Returns song IDs ranked lowest by likeCount (least liked first).
  */
 export async function zBottomSongs(n: number): Promise<number[] | null> {
+  return readRankedSongIds(n, false);
+}
+
+async function rebuildLeaderboard(): Promise<boolean> {
+  if (!isRedisReady() || !client) {
+    return false;
+  }
+
+  const songs = await fetchAllSongLikeCounts();
+  const rebuildId = randomUUID();
+  const tempSongsKey = `${LEADERBOARD_SONGS_KEY}:tmp:${rebuildId}`;
+  const tempVersionsKey = `${LEADERBOARD_VERSIONS_KEY}:tmp:${rebuildId}`;
+
   try {
-    if (!isRedisReady() || !client) {
-      return null;
+    if (songs.length > 0) {
+      await client.zAdd(
+        tempSongsKey,
+        songs.map((song) => ({
+          score: song.likeCount,
+          value: String(song.id),
+        })),
+      );
+      await client.hSet(
+        tempVersionsKey,
+        Object.fromEntries(
+          songs.map((song) => [String(song.id), String(song.likeVersion)]),
+        ),
+      );
+      await Promise.all([
+        client.expire(tempSongsKey, 60),
+        client.expire(tempVersionsKey, 60),
+      ]);
     }
-    const members = await client.zRange(LEADERBOARD_SONGS_KEY, 0, n - 1);
-    return members.map((id) => Number(id));
+
+    await client.eval(SWAP_SEEDED_BOARD_SCRIPT, {
+      keys: [
+        LEADERBOARD_SONGS_KEY,
+        LEADERBOARD_VERSIONS_KEY,
+        tempSongsKey,
+        tempVersionsKey,
+        LEADERBOARD_SEEDED_KEY,
+        LEADERBOARD_DIRTY_KEY,
+      ],
+      arguments: [String(LEADERBOARD_TTL_SECONDS)],
+    });
+    console.info("✅", `Seeded leaderboard ZSET with ${songs.length} songs`);
+    return true;
   } catch (error) {
-    console.error("Failed to read bottom songs from ZSET:", error);
-    return null;
+    console.error("Failed to rebuild leaderboard ZSET:", error);
+    try {
+      await client.del([tempSongsKey, tempVersionsKey]);
+    } catch (cleanupError) {
+      console.error("Failed to clean up leaderboard rebuild keys:", cleanupError);
+    }
+    return false;
   }
 }
 
 /**
- * Seeds the leaderboard ZSET from Postgres when empty. Soft-fails if Redis is down.
+ * Seeds or rebuilds the leaderboard from Postgres when it is missing, expired,
+ * or marked dirty. Soft-fails if Redis is down.
  */
 export async function ensureLeaderboardSeeded(): Promise<boolean> {
   try {
     if (!isRedisReady() || !client) {
       return false;
     }
-    const count = await client.zCard(LEADERBOARD_SONGS_KEY);
-    if (count > 0) {
+    if (await isLeaderboardCurrent()) {
       return true;
     }
-    const songs = await fetchAllSongLikeCounts();
-    if (songs.length === 0) {
-      return true;
-    }
-    await client.zAdd(
-      LEADERBOARD_SONGS_KEY,
-      songs.map((song) => ({
-        score: song.likeCount,
-        value: String(song.id),
-      })),
-    );
-    console.info("✅", `Seeded leaderboard ZSET with ${songs.length} songs`);
-    return true;
+    return rebuildLeaderboard();
   } catch (error) {
     console.error("Failed to seed leaderboard ZSET:", error);
     return false;

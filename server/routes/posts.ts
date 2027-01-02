@@ -78,7 +78,7 @@ router.post("/new", async (req: AuthenticatedRequest, res) => {
       key,
       tags: rawTags,
     });
-    await zAddSongScore(newSong.id, newSong.likeCount);
+    await zAddSongScore(newSong.id, newSong.likeCount, 0);
     // Profile tables that include the uploader's songs must refresh.
     await delCacheItem(userRecentUploadsCacheKey(userId));
     await delCacheItem(userPopularSongsCacheKey(userId));
@@ -154,7 +154,7 @@ router.post("/like", async (req: AuthenticatedRequest, res) => {
     // Any vote can reorder the author's popular songs. The voter's liked songs
     // only change on a like, or when a previous like becomes a dislike.
     await Promise.all([
-      zAddSongScore(song.id, song.likeCount),
+      zAddSongScore(song.id, song.likeCount, song.likeVersion),
       delCacheItem(userPopularSongsCacheKey(song.userId)),
       likedSongsChanged
         ? delCacheItem(userLikedSongsCacheKey(userId))
@@ -185,8 +185,8 @@ router.post("/like", async (req: AuthenticatedRequest, res) => {
 
 router.get("/most-liked", async (_req, res) => {
   try {
-    await ensureLeaderboardSeeded();
-    const songIds = await zTopSongs(LEADERBOARD_LIMIT);
+    const seeded = await ensureLeaderboardSeeded();
+    const songIds = seeded ? await zTopSongs(LEADERBOARD_LIMIT) : null;
     const posts =
       songIds !== null
         ? await hydrateSongsByIds(songIds)
@@ -200,8 +200,8 @@ router.get("/most-liked", async (_req, res) => {
 
 router.get("/least-liked", async (_req, res) => {
   try {
-    await ensureLeaderboardSeeded();
-    const songIds = await zBottomSongs(LEADERBOARD_LIMIT);
+    const seeded = await ensureLeaderboardSeeded();
+    const songIds = seeded ? await zBottomSongs(LEADERBOARD_LIMIT) : null;
     const posts =
       songIds !== null
         ? await hydrateSongsByIds(songIds)

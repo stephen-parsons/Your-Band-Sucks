@@ -99,11 +99,13 @@ async function serializePublicLeaderboard(
 
 router.get("/leaderboard", async (_req: Request, res: Response) => {
   try {
-    await ensureLeaderboardSeeded();
-    const [topIds, bottomIds] = await Promise.all([
-      zTopSongs(LEADERBOARD_LIMIT),
-      zBottomSongs(LEADERBOARD_LIMIT),
-    ]);
+    const seeded = await ensureLeaderboardSeeded();
+    const [topIds, bottomIds] = seeded
+      ? await Promise.all([
+          zTopSongs(LEADERBOARD_LIMIT),
+          zBottomSongs(LEADERBOARD_LIMIT),
+        ])
+      : [null, null];
 
     const [mostLiked, leastLiked] = await Promise.all([
       topIds !== null ? hydrateSongsByIds(topIds) : fetchMostLikedFromDb(),

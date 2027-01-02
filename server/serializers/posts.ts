@@ -9,11 +9,12 @@ interface PostToSerialize {
   key: string;
   likeCount: number;
   like?: string | null;
+  likeVersion?: number;
 }
 
 export type SerializedPost<T extends PostToSerialize = PostToSerialize> = Omit<
   T,
-  "key" | "like"
+  "key" | "like" | "likeVersion"
 > & {
   url: string;
   like: string | undefined;
@@ -30,9 +31,9 @@ async function serializePost<T extends PostToSerialize>(
     key: post.key,
     bucket: BUCKETS.audioFiles,
   });
-  const { key: _key, like, ...rest } = post;
+  const { key: _key, like, likeVersion: _likeVersion, ...rest } = post;
   return {
-    ...(rest as Omit<T, "key" | "like">),
+    ...(rest as Omit<T, "key" | "like" | "likeVersion">),
     url,
     like: like?.toLocaleLowerCase(),
   };

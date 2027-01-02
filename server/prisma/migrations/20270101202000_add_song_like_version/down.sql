@@ -1,0 +1,5 @@
+BEGIN;
+
+ALTER TABLE "Song" DROP COLUMN "likeVersion";
+
+COMMIT;

@@ -7,7 +7,7 @@ const songLeaderboardSelect = {
   include: {
     user: { select: { name: true, avatar: true } },
   },
-  omit: { userId: true, createdAt: true, updatedAt: true },
+  omit: { userId: true, createdAt: true, updatedAt: true, likeVersion: true },
 } as const;
 
 /**
@@ -44,10 +44,10 @@ export async function fetchLeastLikedFromDb() {
 }
 
 /**
- * All song ids + likeCounts for seeding the Redis leaderboard ZSET.
+ * All song ids, likeCounts, and versions for seeding the Redis leaderboard.
  */
 export async function fetchAllSongLikeCounts() {
   return prisma.song.findMany({
-    select: { id: true, likeCount: true },
+    select: { id: true, likeCount: true, likeVersion: true },
   });
 }

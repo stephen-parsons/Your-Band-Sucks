@@ -220,6 +220,7 @@ export async function createSong({
       },
       key,
     },
+    omit: { likeVersion: true },
   });
 }
 
@@ -227,6 +228,7 @@ export interface RecordedVoteSong {
   id: number;
   title: string;
   likeCount: number;
+  likeVersion: number;
   userId: number;
   user: {
     name: string;
@@ -254,6 +256,7 @@ const recordedVoteSongSelect = {
   id: true,
   title: true,
   likeCount: true,
+  likeVersion: true,
   userId: true,
   user: { select: { name: true, avatar: true } },
 } as const;
@@ -316,6 +319,7 @@ export async function recordVote(
         likeCount: liked
           ? { increment: incrementAmount }
           : { decrement: incrementAmount },
+        likeVersion: { increment: 1 },
       },
       select: recordedVoteSongSelect,
     });
